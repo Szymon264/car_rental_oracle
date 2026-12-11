@@ -16,8 +16,8 @@ na apex.oracle.com (APEX 26.2).
 | Strona 5 – Moje konto (klient) | gotowa, przetestowana 11.12.2026 |
 | Strona 6 – Flota i serwis (+ cennik dla kierownika) | gotowa, przetestowana 11.12.2026 |
 | Uzupełnienie strony 6 (cała PKG_FLOTA) | gotowe, przetestowane 11.12.2026 |
-| Strona 7 – Klienci i rezerwacje | instrukcja gotowa |
-| Strona 8 – Raporty (PKG_ANALITYKA) | plan |
+| Strona 7 – Klienci i rezerwacje | gotowa, przetestowana 12.12.2026 |
+| Strona 8 – Raporty (PKG_ANALITYKA) | instrukcja gotowa |
 
 **Zasada bezpieczeństwa:** po każdej skończonej stronie zrób eksport aplikacji
 (App Builder → aplikacja → **Export / Import → Export** → plik `f173508.sql`)
@@ -789,7 +789,8 @@ Display Null Value: On. Przycisk `ANULUJ` („Anuluj rezerwację”) – Action 
 Przycisk `OBLICZ` („Oblicz”, Submit Page).
 
 Podregion „Wynik” (Classic Report, szablon Value Attribute Pairs - Column),
-Server-side Condition: *Request = Value* `OBLICZ`:
+Server-side Condition: *Expression* `:P7_K_AUTO IS NOT NULL AND :P7_K_OD IS NOT NULL AND :P7_K_DO IS NOT NULL`
+(nie „Request = OBLICZ” – po przesłaniu strona ładuje się od nowa i REQUEST jest pusty):
 ```sql
 SELECT CASE pkg_wypozyczenia.f_czy_dostepne(:P7_K_AUTO,
                 TO_DATE(:P7_K_OD, 'YYYY-MM-DD'), TO_DATE(:P7_K_DO, 'YYYY-MM-DD'))
@@ -932,3 +933,91 @@ apex_application.g_print_success_message := 'Dane klienta zostały zanonimizowan
 | Konto klienta: Jan Testowy → Anonimizuj | „Dane klienta zostały zanonimizowane.”, na liście „Anonim Klient #1xx” |
 | Konto klienta: wybór Agnieszki | raport tekstowy jej historii (DBMS_OUTPUT) |
 | Karty wygasające (365 dni) | karty ważne do 2027 r. (np. Joanna VISA ****3047 06/2027) |
+
+## Strona 8 – Raporty (kierownik) – pełne pokrycie PKG_ANALITYKA
+
+**Create Page → Blank Page**, numer `8`, nazwa `Raporty`, pozycja w menu. Autoryzacja: `Kierownik`.
+
+### Region „Parametry” (Static Content)
+
+| Pole | Typ | Ustawienia |
+|---|---|---|
+| `P8_OD` | Date Picker | Label `Od`; Format `YYYY-MM-DD`; Default (Static) `2026-07-01` |
+| `P8_DO` | Date Picker | Label `Do`; Format `YYYY-MM-DD`; Default (Static) `2026-10-31`; Start New Row: Off |
+| `P8_TOP` | Number Field | Label `Ilu klientów`; Default `5`; Start New Row: Off |
+| `P8_POMIN` | Switch | Label `Pomiń oddziały bez przychodu`; On `Y` / Off `N`; Start New Row: Off |
+| `P8_ROK` | Number Field | Label `Rok raportu miesięcznego`; Default `2026` |
+| `P8_MIESIAC` | Select List | Label `Miesiąc`; Static `Styczeń;1,Luty;2,Marzec;3,Kwiecień;4,Maj;5,Czerwiec;6,Lipiec;7,Sierpień;8,Wrzesień;9,Październik;10,Listopad;11,Grudzień;12`; Default `8`; Start New Row: Off |
+| `P8_DNI` | Number Field | Label `Dni postoju (anomalie)`; Default `60`; Start New Row: Off |
+
+Przycisk `POKAZ` („Pokaż raporty”, Submit Page, Hot). Nie potrzebuje procesu – raporty czytają pola z sesji.
+
+### Region „Najlepsi klienci” (Classic Report) – F2 `f_top_klienci`
+```sql
+SELECT pozycja AS "Miejsce", klient AS "Klient", liczba_wypozyczen AS "Wypożyczenia",
+       wydano AS "Wydano", srednia_wartosc AS "Średnio", poziom AS "Poziom"
+  FROM TABLE(pkg_analityka.f_top_klienci(NVL(:P8_TOP, 5),
+               TO_DATE(:P8_OD, 'YYYY-MM-DD'), TO_DATE(:P8_DO, 'YYYY-MM-DD')))
+```
+
+### Region „Przychód wg oddziałów” (Chart, Attributes → Type: Bar) – F6 `f_przychod_oddzialow` (PIPELINED, tablica INDEX BY VARCHAR2)
+Seria – SQL Query:
+```sql
+SELECT etykieta, wartosc
+  FROM TABLE(pkg_analityka.f_przychod_oddzialow(
+               TO_DATE(:P8_OD, 'YYYY-MM-DD'), TO_DATE(:P8_DO, 'YYYY-MM-DD'),
+               NVL(:P8_POMIN, 'N')))
+```
+Label: `ETYKIETA`, Value: `WARTOSC`. Start New Row: Off (obok tabeli klientów).
+
+### Region „Porównanie oddziałów” (Dynamic Content) – P2 `p_porownaj_oddzialy`
+```sql
+DBMS_OUTPUT.ENABLE(NULL);
+pkg_analityka.p_porownaj_oddzialy(TO_DATE(:P8_OD, 'YYYY-MM-DD'), TO_DATE(:P8_DO, 'YYYY-MM-DD'));
+RETURN f_dbms_output_html;
+```
+
+### Region „Raport miesięczny” (Dynamic Content) – P1 `p_raport_miesieczny`
+```sql
+DBMS_OUTPUT.ENABLE(NULL);
+pkg_analityka.p_raport_miesieczny(NVL(:P8_ROK, 2026), NVL(:P8_MIESIAC, 8));
+RETURN f_dbms_output_html;
+```
+Start New Row: Off (obok porównania).
+
+### Region „Wykrywanie anomalii” (Dynamic Content) – P4 `p_wykryj_anomalie` (parametr OUT)
+```sql
+DECLARE
+  l_liczba PLS_INTEGER;
+BEGIN
+  DBMS_OUTPUT.ENABLE(NULL);
+  pkg_analityka.p_wykryj_anomalie(NVL(:P8_DNI, 60), l_liczba);
+  RETURN '<p><strong>Liczba alertów: ' || l_liczba || '</strong></p>' || f_dbms_output_html;
+END;
+```
+
+### Region „Eksport JSON” (Dynamic Content, szablon Collapsible) – P3 `p_raport_json` (OUT CLOB)
+```sql
+DECLARE
+  l_json    CLOB;
+  l_ladny   CLOB;
+BEGIN
+  pkg_analityka.p_raport_json(TO_DATE(:P8_OD, 'YYYY-MM-DD'), TO_DATE(:P8_DO, 'YYYY-MM-DD'), l_json);
+  SELECT JSON_SERIALIZE(l_json RETURNING CLOB PRETTY) INTO l_ladny FROM dual;
+  RETURN '<pre style="white-space:pre-wrap;font-size:12px">'
+         || REPLACE(l_ladny, '<', CHR(38) || 'lt;') || '</pre>';
+END;
+```
+
+### Test strony 8 (jako Anna, domyślne parametry 2026-07-01 – 2026-10-31)
+
+| Region | Oczekiwany wynik |
+|---|---|
+| Najlepsi klienci | ranking klientów z wydatkami i poziomem lojalności |
+| Przychód wg oddziałów | 3 słupki (Kraków Lotnisko najwyższy) |
+| Porównanie oddziałów | 1. Kraków Lotnisko 4116.40 (73.8%), 2. Rzeszów Centrum 736.00 (13.2%), … |
+| Raport miesięczny (2026, sierpień) | przychód 1373.00 zł, poprzedni 2310.40 zł, zmiana -40.6% |
+| Anomalie (60 dni) | liczba alertów + lista (np. Michał Kamiński: szkoda 1200 zł, auta stojące bez wynajmu) |
+| Eksport JSON | sformatowany JSON z tablicami top_modele, top_klienci, … |
+| Od = 2026-10-31, Do = 2026-07-01 | w regionach błąd z pakietu o nieprawidłowym okresie (-20002) |
+| Miesiąc 13 lub TOP 0 | błąd -20030 z polskim komunikatem |
