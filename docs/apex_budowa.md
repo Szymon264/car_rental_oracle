@@ -20,7 +20,7 @@ na apex.oracle.com (APEX 26.2).
 (App Builder → aplikacja → **Export / Import → Export** → plik `f173508.sql`)
 i dodaj go do repozytorium w folderze `apex/`.
 
-Ostatni eksport: `apex/f173508.sql` – 11.12.2026 (strony 1–4). Aplikacja istnieje tylko na
+Ostatni eksport: `apex/f173508.sql` – 11.12.2026, 21:15 (strony 1–5). Aplikacja istnieje tylko na
 serwerze apex.oracle.com – eksport to jedyna kopia zapasowa.
 
 ## Zasady przy wgrywaniu skryptów (SQL Workshop → SQL Scripts → Upload)

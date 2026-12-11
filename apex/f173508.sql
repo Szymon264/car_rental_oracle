@@ -33,16 +33,16 @@ prompt APPLICATION 173508 - Wypożyczalnia samochodów
 -- Application Export:
 --   Application:     173508
 --   Name:            Wypożyczalnia samochodów
---   Date and Time:   19:42 Friday December 11, 2026
+--   Date and Time:   20:15 Friday December 11, 2026
 --   Exported By:     179960@STUD.PRZ.EDU.PL
 --   Flashback:       0
 --   Export Type:     Application Export
---     Pages:                      6
---       Items:                   20
---       Validations:              2
---       Processes:               10
---       Regions:                 20
---       Buttons:                  5
+--     Pages:                      7
+--       Items:                   27
+--       Validations:              4
+--       Processes:               13
+--       Regions:                 27
+--       Buttons:                  7
 --       Dynamic Actions:          2
 --     Shared Components:
 --       Logic:
@@ -51,7 +51,7 @@ prompt APPLICATION 173508 - Wypożyczalnia samochodów
 --       Navigation:
 --         Lists:                  2
 --         Breadcrumbs:            1
---           Entries:              4
+--           Entries:              5
 --       Security:
 --         Authentication:         2
 --         Authorization:          5
@@ -109,12 +109,12 @@ wwv_imp_workspace.create_flow(
 ,p_substitution_string_01=>'APP_NAME'
 ,p_substitution_value_01=>unistr('Wypo\017Cyczalnia samochod\00F3w')
 ,p_created_on=>wwv_flow_imp.dz('20261124175926Z')
-,p_last_updated_on=>wwv_flow_imp.dz('20261211193940Z')
+,p_last_updated_on=>wwv_flow_imp.dz('20261211200654Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_last_updated_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_file_prefix=>nvl(wwv_flow_application_install.get_static_app_file_prefix,'')
 ,p_files_version=>2461369175926
-,p_version_scn=>'15870013962819'
+,p_version_scn=>'15870029781243'
 ,p_print_server_type=>'INSTANCE'
 ,p_file_storage=>'DB'
 ,p_is_pwa=>'Y'
@@ -379,9 +379,9 @@ wwv_flow_imp_shared.create_list(
  p_id=>wwv_flow_imp.id(16926693801564920900)
 ,p_name=>'Navigation Menu'
 ,p_static_id=>'navigation-menu'
-,p_version_scn=>'SH256:_cIcs-xIZYnADSJbpOf0DLcJqlFLYvBf13_SrwxbisU'
+,p_version_scn=>'SH256:yHUSLHZf-64dJa9A2V0tILxi0hVpMD4c53cPtee7bCE'
 ,p_created_on=>wwv_flow_imp.dz('20261124175926Z')
-,p_updated_on=>wwv_flow_imp.dz('20261211100810Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211195316Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
@@ -409,6 +409,20 @@ wwv_flow_imp_shared.create_list_item(
 ,p_list_item_current_type=>'TARGET_PAGE'
 ,p_created_on=>wwv_flow_imp.dz('20261124175927Z')
 ,p_updated_on=>wwv_flow_imp.dz('20261124175927Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_shared.create_list_item(
+ p_id=>wwv_flow_imp.id(23252493517544421329)
+,p_list_item_display_sequence=>50
+,p_list_item_link_text=>'Moje konto'
+,p_static_id=>'moje-konto'
+,p_list_item_link_target=>'f?p=&APP_ID.:5:&APP_SESSION.::&DEBUG.:::'
+,p_list_item_icon=>'fa-file-o'
+,p_list_item_current_type=>'COLON_DELIMITED_PAGE_LIST'
+,p_list_item_current_for_pages=>'5'
+,p_created_on=>wwv_flow_imp.dz('20261211195316Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211195316Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
@@ -1130,7 +1144,7 @@ wwv_flow_imp_shared.create_menu(
 ,p_name=>'Breadcrumb'
 ,p_static_id=>'breadcrumb'
 ,p_created_on=>wwv_flow_imp.dz('20261124175926Z')
-,p_updated_on=>wwv_flow_imp.dz('20261211100810Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211195316Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
@@ -1153,6 +1167,17 @@ wwv_flow_imp_shared.create_menu_option(
 ,p_page_id=>1
 ,p_created_on=>wwv_flow_imp.dz('20261124175926Z')
 ,p_updated_on=>wwv_flow_imp.dz('20261124175926Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_shared.create_menu_option(
+ p_id=>wwv_flow_imp.id(23252494559442421338)
+,p_short_name=>'Moje konto'
+,p_static_id=>'moje-konto'
+,p_link=>'f?p=&APP_ID.:5:&APP_SESSION.::&DEBUG.:::'
+,p_page_id=>5
+,p_created_on=>wwv_flow_imp.dz('20261211195316Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211195316Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
@@ -3306,6 +3331,714 @@ wwv_flow_imp_page.create_page_process(
 ,p_internal_uid=>23195335656439630701
 ,p_created_on=>wwv_flow_imp.dz('20261211165247Z')
 ,p_updated_on=>wwv_flow_imp.dz('20261211192226Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+end;
+/
+prompt --application/pages/page_00005
+begin
+wwv_flow_imp_page.create_page(
+ p_id=>5
+,p_name=>'Moje konto'
+,p_alias=>'MOJE-KONTO'
+,p_step_title=>'Moje konto'
+,p_autocomplete_on_off=>'OFF'
+,p_step_template=>4075783602716660119
+,p_page_template_options=>'#DEFAULT#'
+,p_required_role=>wwv_flow_imp.id(16929882287877002282)
+,p_protection_level=>'C'
+,p_page_component_map=>'25'
+,p_created_on=>wwv_flow_imp.dz('20261211195316Z')
+,p_last_updated_on=>wwv_flow_imp.dz('20261211200654Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_last_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_plug(
+ p_id=>wwv_flow_imp.id(23252493943263421331)
+,p_plug_name=>'Breadcrumb'
+,p_static_id=>'breadcrumb'
+,p_region_template_options=>'#DEFAULT#:t-BreadcrumbRegion--useBreadcrumbTitle'
+,p_component_template_options=>'#DEFAULT#'
+,p_plug_template=>2534890969069732905
+,p_plug_display_sequence=>10
+,p_plug_display_point=>'REGION_POSITION_01'
+,p_plug_item_display_point=>'ABOVE'
+,p_menu_id=>wwv_flow_imp.id(16926693305575920899)
+,p_plug_source_type=>'NATIVE_BREADCRUMB'
+,p_menu_template_id=>4075790987805660140
+,p_created_on=>wwv_flow_imp.dz('20261211195316Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211195316Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_region(
+ p_id=>wwv_flow_imp.id(23252743007069425507)
+,p_name=>'Dane konta'
+,p_static_id=>'dane-konta'
+,p_title=>'Dane konta'
+,p_template=>4075786578761660127
+,p_display_sequence=>20
+,p_region_template_options=>'#DEFAULT#:t-Region--scrollBody'
+,p_component_template_options=>'#DEFAULT#:t-AVPList--leftAligned'
+,p_source_type=>'NATIVE_SQL_REPORT'
+,p_query_type=>'SQL'
+,p_source=>wwv_flow_string.join(wwv_flow_t_varchar2(
+unistr('SELECT p.pr.imie_nazwisko AS "Imi\0119 i nazwisko",'),
+'       p.pr.email AS "E-mail",',
+'       p.pr.telefon AS "Telefon",',
+'       TO_CHAR(p.pr.klient_od, ''YYYY-MM-DD'') AS "Klient od",',
+'       NVL(p.pr.ulubiony_model, ''-'') AS "Ulubiony model",',
+'       p.pr.szkody_z_winy AS "Szkody z mojej winy"',
+'  FROM (SELECT pkg_klienci.f_profil_klienta(:G_USER_ID) AS pr FROM dual) p'))
+,p_ajax_enabled=>'Y'
+,p_lazy_loading=>false
+,p_query_row_template=>2103943081508282569
+,p_query_num_rows=>15
+,p_query_options=>'DERIVED_REPORT_COLUMNS'
+,p_query_num_rows_type=>'NEXT_PREVIOUS_LINKS'
+,p_pagination_display_position=>'BOTTOM_RIGHT'
+,p_csv_output=>'N'
+,p_prn_output=>'N'
+,p_sort_null=>'L'
+,p_plug_query_strip_html=>'N'
+,p_created_on=>wwv_flow_imp.dz('20261211195558Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211195558Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252743249468425509)
+,p_query_column_id=>2
+,p_column_alias=>'E-mail'
+,p_column_display_sequence=>20
+,p_column_heading=>'E-mail'
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195558Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252743158977425508)
+,p_query_column_id=>1
+,p_column_alias=>unistr('Imi\0119 i nazwisko')
+,p_column_display_sequence=>10
+,p_column_heading=>unistr('Imi\0119 I Nazwisko')
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195558Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252743458152425511)
+,p_query_column_id=>4
+,p_column_alias=>'Klient od'
+,p_column_display_sequence=>40
+,p_column_heading=>'Klient Od'
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195558Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252743631729425513)
+,p_query_column_id=>6
+,p_column_alias=>'Szkody z mojej winy'
+,p_column_display_sequence=>60
+,p_column_heading=>'Szkody Z Mojej Winy'
+,p_column_alignment=>'RIGHT'
+,p_heading_alignment=>'RIGHT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195558Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252743314433425510)
+,p_query_column_id=>3
+,p_column_alias=>'Telefon'
+,p_column_display_sequence=>30
+,p_column_heading=>'Telefon'
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195558Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252743531757425512)
+,p_query_column_id=>5
+,p_column_alias=>'Ulubiony model'
+,p_column_display_sequence=>50
+,p_column_heading=>'Ulubiony Model'
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195558Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_plug(
+ p_id=>wwv_flow_imp.id(23252744632089425523)
+,p_plug_name=>unistr('Dodaj kart\0119')
+,p_static_id=>unistr('dodaj-kart\0119')
+,p_title=>unistr('Dodaj kart\0119')
+,p_region_template_options=>'#DEFAULT#:t-Region--scrollBody'
+,p_plug_template=>4075786578761660127
+,p_plug_display_sequence=>40
+,p_plug_item_display_point=>'ABOVE'
+,p_location=>null
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'expand_shortcuts', 'N',
+  'output_as', 'HTML')).to_clob
+,p_created_on=>wwv_flow_imp.dz('20261211200055Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200055Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_plug(
+ p_id=>wwv_flow_imp.id(23252745875866425535)
+,p_plug_name=>unistr('Historia wypo\017Cycze\0144')
+,p_static_id=>unistr('historia-wypo\017Cycze\0144')
+,p_title=>unistr('Historia wypo\017Cycze\0144')
+,p_region_template_options=>'#DEFAULT#:t-Region--scrollBody'
+,p_plug_template=>4075786578761660127
+,p_plug_display_sequence=>60
+,p_plug_item_display_point=>'ABOVE'
+,p_location=>null
+,p_function_body_language=>'PLSQL'
+,p_plug_source=>'RETURN pkg_wypozyczenia.f_historia_html(:G_USER_ID);'
+,p_lazy_loading=>false
+,p_plug_source_type=>'NATIVE_DYNAMIC_CONTENT'
+,p_created_on=>wwv_flow_imp.dz('20261211200357Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200357Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_region(
+ p_id=>wwv_flow_imp.id(23252743763077425514)
+,p_name=>'Moje karty'
+,p_static_id=>'moje-karty'
+,p_title=>'Moje karty'
+,p_template=>4075786578761660127
+,p_display_sequence=>30
+,p_region_template_options=>'#DEFAULT#:t-Region--scrollBody'
+,p_component_template_options=>'#DEFAULT#:t-Report--altRowsDefault:t-Report--rowHighlight'
+,p_source_type=>'NATIVE_SQL_REPORT'
+,p_query_type=>'SQL'
+,p_source=>wwv_flow_string.join(wwv_flow_t_varchar2(
+'SELECT payment_details_id,',
+'       card_type AS "Typ",',
+'       ''**** '' || card_last4 AS "Numer",',
+unistr('       card_holder_name AS "W\0142a\015Bciciel",'),
+unistr('       TO_CHAR(expiry_date, ''MM/YYYY'') AS "Wa\017Cna do",'),
+unistr('       CASE WHEN expiry_date < TRUNC(SYSDATE) THEN ''wygas\0142a'''),
+unistr('            WHEN expiry_date < TRUNC(SYSDATE) + 60 THEN ''wygasa wkr\00F3tce'''),
+'            ELSE ''aktywna'' END AS "Status",',
+unistr('       ''Usu\0144'' AS usun'),
+'  FROM payment_details',
+' WHERE customer_id = :G_USER_ID',
+' ORDER BY expiry_date DESC'))
+,p_ajax_enabled=>'Y'
+,p_lazy_loading=>false
+,p_query_row_template=>2542081983073888486
+,p_query_num_rows=>15
+,p_query_options=>'DERIVED_REPORT_COLUMNS'
+,p_query_num_rows_type=>'NEXT_PREVIOUS_LINKS'
+,p_pagination_display_position=>'BOTTOM_RIGHT'
+,p_csv_output=>'N'
+,p_prn_output=>'N'
+,p_sort_null=>'L'
+,p_plug_query_strip_html=>'N'
+,p_created_on=>wwv_flow_imp.dz('20261211195803Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211195803Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252744025510425517)
+,p_query_column_id=>3
+,p_column_alias=>'Numer'
+,p_column_display_sequence=>30
+,p_column_heading=>'Numer'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195803Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252743874346425515)
+,p_query_column_id=>1
+,p_column_alias=>'PAYMENT_DETAILS_ID'
+,p_column_display_sequence=>10
+,p_hidden_column=>'Y'
+,p_derived_column=>'N'
+,p_updated_on=>wwv_flow_imp.dz('20261211195803Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252744346666425520)
+,p_query_column_id=>6
+,p_column_alias=>'Status'
+,p_column_display_sequence=>60
+,p_column_heading=>'Status'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195803Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252743903089425516)
+,p_query_column_id=>2
+,p_column_alias=>'Typ'
+,p_column_display_sequence=>20
+,p_column_heading=>'Typ'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195803Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252744405125425521)
+,p_query_column_id=>7
+,p_column_alias=>'USUN'
+,p_column_display_sequence=>70
+,p_column_heading=>'Akcja'
+,p_column_link=>unistr('javascript:apex.confirm(''Usun\0105\0107 t\0119 kart\0119?'', {request:''USUN_KARTE'', set:{''P5_KARTA_ID'':''#PAYMENT_DETAILS_ID#''}});')
+,p_column_linktext=>'#USUN#'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195803Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252744251199425519)
+,p_query_column_id=>5
+,p_column_alias=>unistr('Wa\017Cna do')
+,p_column_display_sequence=>50
+,p_column_heading=>unistr('Wa\017Cna Do')
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195803Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252744158191425518)
+,p_query_column_id=>4
+,p_column_alias=>unistr('W\0142a\015Bciciel')
+,p_column_display_sequence=>40
+,p_column_heading=>unistr('W\0142a\015Bciciel')
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195803Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_region(
+ p_id=>wwv_flow_imp.id(23252742408177425501)
+,p_name=>unistr('M\00F3j profil')
+,p_static_id=>unistr('m\00F3j-profil')
+,p_title=>unistr('M\00F3j profil')
+,p_template=>4075786578761660127
+,p_display_sequence=>10
+,p_region_template_options=>'#DEFAULT#:t-Region--scrollBody'
+,p_component_template_options=>'#DEFAULT#:t-BadgeList--large:t-BadgeList--fixed:t-BadgeList--circular'
+,p_source_type=>'NATIVE_SQL_REPORT'
+,p_query_type=>'SQL'
+,p_source=>wwv_flow_string.join(wwv_flow_t_varchar2(
+unistr('SELECT p.pr.poziom AS "Poziom lojalno\015Bci",'),
+'       p.pr.rabat_proc || ''%'' AS "Rabat",',
+unistr('       TO_CHAR(p.pr.wydano_12m, ''FM999G990'') || '' z\0142'' AS "Wydano w 12 mies.",'),
+unistr('       NVL(TO_CHAR(p.pr.do_nastepnego_poziomu(), ''FM999G990'') || '' z\0142'', ''najwy\017Cszy poziom'') AS "Do nast\0119pnego poziomu",'),
+unistr('       p.pr.liczba_wypozyczen AS "Wypo\017Cyczenia"'),
+'  FROM (SELECT pkg_klienci.f_profil_klienta(:G_USER_ID) AS pr FROM dual) p'))
+,p_ajax_enabled=>'Y'
+,p_lazy_loading=>false
+,p_query_row_template=>2108071605011515574
+,p_query_num_rows=>15
+,p_query_options=>'DERIVED_REPORT_COLUMNS'
+,p_query_num_rows_type=>'SHOW_ALL'
+,p_csv_output=>'N'
+,p_prn_output=>'N'
+,p_sort_null=>'L'
+,p_plug_query_strip_html=>'N'
+,p_created_on=>wwv_flow_imp.dz('20261211195505Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211195505Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252742813583425505)
+,p_query_column_id=>4
+,p_column_alias=>unistr('Do nast\0119pnego poziomu')
+,p_column_display_sequence=>40
+,p_column_heading=>unistr('Do Nast\0119pnego Poziomu')
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195505Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252742594069425502)
+,p_query_column_id=>1
+,p_column_alias=>unistr('Poziom lojalno\015Bci')
+,p_column_display_sequence=>10
+,p_column_heading=>unistr('Poziom Lojalno\015Bci')
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195505Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252742643839425503)
+,p_query_column_id=>2
+,p_column_alias=>'Rabat'
+,p_column_display_sequence=>20
+,p_column_heading=>'Rabat'
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195505Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252742738248425504)
+,p_query_column_id=>3
+,p_column_alias=>'Wydano w 12 mies.'
+,p_column_display_sequence=>30
+,p_column_heading=>'Wydano W 12 Mies.'
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195505Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23252742950585425506)
+,p_query_column_id=>5
+,p_column_alias=>unistr('Wypo\017Cyczenia')
+,p_column_display_sequence=>50
+,p_column_heading=>unistr('Wypo\017Cyczenia')
+,p_column_alignment=>'RIGHT'
+,p_heading_alignment=>'RIGHT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261211195505Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_plug(
+ p_id=>wwv_flow_imp.id(23252745317346425530)
+,p_plug_name=>unistr('Zmiana has\0142a')
+,p_static_id=>unistr('zmiana-has\0142a')
+,p_title=>unistr('Zmiana has\0142a')
+,p_region_template_options=>'#DEFAULT#:t-Region--scrollBody'
+,p_plug_template=>4075786578761660127
+,p_plug_display_sequence=>50
+,p_plug_item_display_point=>'ABOVE'
+,p_location=>null
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'expand_shortcuts', 'N',
+  'output_as', 'HTML')).to_clob
+,p_created_on=>wwv_flow_imp.dz('20261211200321Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200321Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_button(
+ p_id=>wwv_flow_imp.id(23252745217592425529)
+,p_button_sequence=>40
+,p_button_plug_id=>wwv_flow_imp.id(23252744632089425523)
+,p_button_name=>'DODAJ_KARTE'
+,p_static_id=>'dodaj-karte'
+,p_show_as_disabled=>false
+,p_button_action=>'SUBMIT'
+,p_button_template_options=>'#DEFAULT#'
+,p_button_template_id=>4075790603270660137
+,p_button_is_hot=>'Y'
+,p_button_image_alt=>unistr('Dodaj kart\0119')
+,p_grid_new_row=>'Y'
+,p_created_on=>wwv_flow_imp.dz('20261211200134Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200134Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_button(
+ p_id=>wwv_flow_imp.id(23252745716725425534)
+,p_button_sequence=>40
+,p_button_plug_id=>wwv_flow_imp.id(23252745317346425530)
+,p_button_name=>'ZMIEN_HASLO'
+,p_static_id=>'zmien-haslo'
+,p_show_as_disabled=>false
+,p_button_action=>'SUBMIT'
+,p_button_template_options=>'#DEFAULT#'
+,p_button_template_id=>4075790603270660137
+,p_button_image_alt=>unistr('Zmie\0144 has\0142o')
+,p_grid_new_row=>'Y'
+,p_created_on=>wwv_flow_imp.dz('20261211200321Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200321Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(23252744523009425522)
+,p_name=>'P5_KARTA_ID'
+,p_item_sequence=>10
+,p_item_plug_id=>wwv_flow_imp.id(23252743763077425514)
+,p_source_type=>'ALWAYS_NULL'
+,p_display_as=>'NATIVE_HIDDEN'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'value_protected', 'N')).to_clob
+,p_created_on=>wwv_flow_imp.dz('20261211195835Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211195835Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(23252745517467425532)
+,p_name=>'P5_NOWE_HASLO'
+,p_item_sequence=>20
+,p_item_plug_id=>wwv_flow_imp.id(23252745317346425530)
+,p_prompt=>unistr('Nowe has\0142o')
+,p_source_type=>'ALWAYS_NULL'
+,p_display_as=>'NATIVE_PASSWORD'
+,p_cSize=>30
+,p_field_template=>1612549609962752680
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'submit_when_enter_pressed', 'Y')).to_clob
+,p_created_on=>wwv_flow_imp.dz('20261211200321Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200321Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(23252744784379425524)
+,p_name=>'P5_NUMER'
+,p_item_sequence=>10
+,p_item_plug_id=>wwv_flow_imp.id(23252744632089425523)
+,p_prompt=>'Numer karty'
+,p_source_type=>'ALWAYS_NULL'
+,p_display_as=>'NATIVE_TEXT_FIELD'
+,p_cSize=>30
+,p_field_template=>1612549609962752680
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'disabled', 'N',
+  'submit_when_enter_pressed', 'N',
+  'subtype', 'TEXT',
+  'trim_spaces', 'BOTH')).to_clob
+,p_created_on=>wwv_flow_imp.dz('20261211200055Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200055Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(23252745654204425533)
+,p_name=>'P5_POWTORZ_HASLO'
+,p_item_sequence=>30
+,p_item_plug_id=>wwv_flow_imp.id(23252745317346425530)
+,p_prompt=>unistr('Powt\00F3rz nowe has\0142o')
+,p_source_type=>'ALWAYS_NULL'
+,p_display_as=>'NATIVE_PASSWORD'
+,p_cSize=>30
+,p_field_template=>1612549609962752680
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'submit_when_enter_pressed', 'Y')).to_clob
+,p_created_on=>wwv_flow_imp.dz('20261211200321Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200321Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(23252745458415425531)
+,p_name=>'P5_STARE_HASLO'
+,p_item_sequence=>10
+,p_item_plug_id=>wwv_flow_imp.id(23252745317346425530)
+,p_prompt=>unistr('Obecne has\0142o')
+,p_source_type=>'ALWAYS_NULL'
+,p_display_as=>'NATIVE_PASSWORD'
+,p_cSize=>30
+,p_field_template=>1612549609962752680
+,p_item_template_options=>'#DEFAULT#'
+,p_is_persistent=>'N'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'submit_when_enter_pressed', 'Y')).to_clob
+,p_created_on=>wwv_flow_imp.dz('20261211200321Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200321Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(23252745122909425528)
+,p_name=>'P5_WAZNOSC'
+,p_item_sequence=>30
+,p_item_plug_id=>wwv_flow_imp.id(23252744632089425523)
+,p_prompt=>unistr('Wa\017Cna do')
+,p_format_mask=>'YYYY-MM-DD'
+,p_source_type=>'ALWAYS_NULL'
+,p_display_as=>'NATIVE_DATE_PICKER_APEX'
+,p_cSize=>30
+,p_begin_on_new_line=>'N'
+,p_field_template=>1612549609962752680
+,p_item_template_options=>'#DEFAULT#'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'display_as', 'POPUP',
+  'max_date', 'NONE',
+  'min_date', 'NONE',
+  'multiple_months', 'N',
+  'show_time', 'N',
+  'use_defaults', 'Y')).to_clob
+,p_created_on=>wwv_flow_imp.dz('20261211200055Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200055Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(23252745006845425527)
+,p_name=>'P5_WLASCICIEL'
+,p_item_sequence=>20
+,p_item_plug_id=>wwv_flow_imp.id(23252744632089425523)
+,p_prompt=>unistr('Imi\0119 i nazwisko na karcie')
+,p_source_type=>'ALWAYS_NULL'
+,p_display_as=>'NATIVE_TEXT_FIELD'
+,p_cSize=>30
+,p_begin_on_new_line=>'N'
+,p_field_template=>1612549609962752680
+,p_item_template_options=>'#DEFAULT#'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'disabled', 'N',
+  'submit_when_enter_pressed', 'N',
+  'subtype', 'TEXT',
+  'trim_spaces', 'BOTH')).to_clob
+,p_created_on=>wwv_flow_imp.dz('20261211200055Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200055Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_validation(
+ p_id=>wwv_flow_imp.id(23252746014880425537)
+,p_validation_name=>unistr('Has\0142a takie same')
+,p_static_id=>unistr('has\0142a-takie-same')
+,p_validation_sequence=>20
+,p_validation=>':P5_NOWE_HASLO = :P5_POWTORZ_HASLO'
+,p_validation2=>'PLSQL'
+,p_validation_type=>'EXPRESSION'
+,p_error_message=>unistr('Nowe has\0142o i powt\00F3rzenie r\00F3\017Cni\0105 si\0119.')
+,p_when_button_pressed=>wwv_flow_imp.id(23252745716725425534)
+,p_associated_item=>wwv_flow_imp.id(23252745654204425533)
+,p_error_display_location=>'INLINE_WITH_FIELD_AND_NOTIFICATION'
+,p_created_on=>wwv_flow_imp.dz('20261211200518Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200518Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_validation(
+ p_id=>wwv_flow_imp.id(23252745941596425536)
+,p_validation_name=>unistr('Uzupe\0142nij dane karty')
+,p_static_id=>unistr('uzupe\0142nij-dane-karty')
+,p_validation_sequence=>10
+,p_validation=>':P5_NUMER IS NOT NULL AND :P5_WLASCICIEL IS NOT NULL AND :P5_WAZNOSC IS NOT NULL'
+,p_validation2=>'PLSQL'
+,p_validation_type=>'EXPRESSION'
+,p_error_message=>unistr('Podaj numer karty, w\0142a\015Bciciela i dat\0119 wa\017Cno\015Bci.')
+,p_when_button_pressed=>wwv_flow_imp.id(23252745217592425529)
+,p_error_display_location=>'INLINE_WITH_FIELD_AND_NOTIFICATION'
+,p_created_on=>wwv_flow_imp.dz('20261211200518Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200518Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_process(
+ p_id=>wwv_flow_imp.id(23252746180963425538)
+,p_process_sequence=>10
+,p_process_point=>'AFTER_SUBMIT'
+,p_process_type=>'NATIVE_PLSQL'
+,p_process_name=>unistr('Dodaj kart\0119')
+,p_static_id=>unistr('dodaj-kart\0119')
+,p_process_sql_clob=>wwv_flow_string.join(wwv_flow_t_varchar2(
+'DECLARE',
+'  l_id NUMBER;',
+'BEGIN',
+'  pkg_klienci.p_dodaj_karte(',
+'    p_customer_id   => :G_USER_ID,',
+'    p_numer_karty   => :P5_NUMER,',
+'    p_wlasciciel    => UPPER(:P5_WLASCICIEL),',
+'    p_data_waznosci => TO_DATE(:P5_WAZNOSC, ''YYYY-MM-DD''),',
+'    o_karta_id      => l_id);',
+unistr('  apex_application.g_print_success_message := ''Karta zosta\0142a dodana.'';'),
+'END;'))
+,p_process_clob_language=>'PLSQL'
+,p_error_display_location=>'INLINE_IN_NOTIFICATION'
+,p_process_when_button_id=>wwv_flow_imp.id(23252745217592425529)
+,p_internal_uid=>23252746180963425538
+,p_created_on=>wwv_flow_imp.dz('20261211200653Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200653Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_process(
+ p_id=>wwv_flow_imp.id(23252746250735425539)
+,p_process_sequence=>20
+,p_process_point=>'AFTER_SUBMIT'
+,p_process_type=>'NATIVE_PLSQL'
+,p_process_name=>unistr('Usu\0144 kart\0119')
+,p_static_id=>unistr('usu\0144-kart\0119')
+,p_process_sql_clob=>wwv_flow_string.join(wwv_flow_t_varchar2(
+'pkg_klienci.p_usun_karte(p_karta_id => :P5_KARTA_ID, p_customer_id => :G_USER_ID);',
+unistr('apex_application.g_print_success_message := ''Karta zosta\0142a usuni\0119ta.'';')))
+,p_process_clob_language=>'PLSQL'
+,p_error_display_location=>'INLINE_IN_NOTIFICATION'
+,p_process_when=>'USUN_KARTE'
+,p_process_when_type=>'REQUEST_EQUALS_CONDITION'
+,p_internal_uid=>23252746250735425539
+,p_created_on=>wwv_flow_imp.dz('20261211200654Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200654Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_process(
+ p_id=>wwv_flow_imp.id(23252746319798425540)
+,p_process_sequence=>30
+,p_process_point=>'AFTER_SUBMIT'
+,p_process_type=>'NATIVE_PLSQL'
+,p_process_name=>unistr('Zmie\0144 has\0142o')
+,p_static_id=>unistr('zmie\0144-has\0142o')
+,p_process_sql_clob=>wwv_flow_string.join(wwv_flow_t_varchar2(
+'pkg_klienci.p_zmien_haslo(',
+'  p_email       => :APP_USER,',
+'  p_stare_haslo => :P5_STARE_HASLO,',
+'  p_nowe_haslo  => :P5_NOWE_HASLO);',
+unistr('apex_application.g_print_success_message := ''Has\0142o zosta\0142o zmienione.'';')))
+,p_process_clob_language=>'PLSQL'
+,p_error_display_location=>'INLINE_IN_NOTIFICATION'
+,p_process_when_button_id=>wwv_flow_imp.id(23252745716725425534)
+,p_internal_uid=>23252746319798425540
+,p_created_on=>wwv_flow_imp.dz('20261211200654Z')
+,p_updated_on=>wwv_flow_imp.dz('20261211200654Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
