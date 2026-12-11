@@ -258,6 +258,6 @@ END;
 Jako Anna (MANAGER):
 1. Rezerwacja **#102** (Lewandowska) → „Wydanie auta”: kaucja **500 zł**. Karta MASTERCARD ****1934 → **Wydaj auto** → w transakcjach `DEPOSIT 500`.
 2. Ponownie #102 (teraz „do zwrotu”) → przebieg +300 km → szkoda „Rysa na zderzaku”, Lekka, 200, z winy klienta → **Dodaj szkodę** → **Przyjmij zwrot**.
-3. Oczekiwane transakcje: `PAYMENT 477` (3 dni × 159), `REFUND 300` (kaucja 500 − kara 200).
+3. Oczekiwane transakcje: `PAYMENT` = liczba dni × stawka dzienna auta (ewentualnie z rabatem), `REFUND 300` (kaucja 500 − kara za szkodę 200).
 4. Na stronie Rezerwacja wskaźnik Agnieszki spada z 73 do **63/100** (−10 za lekką szkodę z jej winy), kaucja nadal 500 zł.
 5. Błędy: rezerwacja #8 (termin minął) → „Termin rezerwacji minął”; płatność kartą bez wybranej karty → komunikat o karcie.
