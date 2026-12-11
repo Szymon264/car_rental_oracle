@@ -14,7 +14,8 @@ na apex.oracle.com (APEX 26.2).
 | Strona 3 – Rezerwacja | gotowa, z regionem „Historia wypożyczeń” (kursor referencyjny) |
 | Strona 4 – Wydania i zwroty (pracownik) | gotowa, przetestowana 11.12.2026 (rez. #140) |
 | Strona 5 – Moje konto (klient) | gotowa, przetestowana 11.12.2026 |
-| Kolejne strony: Flota i serwis, Klienci, Cennik, Raporty | plan |
+| Strona 6 – Flota i serwis (+ cennik dla kierownika) | gotowa, przetestowana 11.12.2026 |
+| Kolejne: uzupełnienie strony 6, Klienci (7), Raporty (8) | plan – pokrycie wszystkich podprogramów pakietów |
 
 **Zasada bezpieczeństwa:** po każdej skończonej stronie zrób eksport aplikacji
 (App Builder → aplikacja → **Export / Import → Export** → plik `f173508.sql`)
@@ -399,7 +400,7 @@ apex_application.g_print_success_message := 'Hasło zostało zmienione.';
 | `Haslo123!` → `Nowe1234!` | „Hasło zostało zmienione.”; potem zmień z powrotem na `Haslo123!` |
 | Wejście jako Anna (kierownik) | brak strony w menu / „Brak uprawnień do tej strony.” |
 
-## Strona 6 – Flota i serwis (pracownik; cennik – kierownik)
+## Strona 6 – Flota i serwis (pracownik; cennik – kierownik) – gotowa
 
 **Create Page → Blank Page**, numer `6`, nazwa `Flota i serwis`, pozycja w menu.
 Autoryzacja strony: `Pracownik`.
