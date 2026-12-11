@@ -269,3 +269,131 @@ Jako Anna (MANAGER):
 3. Oczekiwane transakcje: `PAYMENT` = liczba dni × stawka dzienna auta (ewentualnie z rabatem), `REFUND 300` (kaucja 500 − kara za szkodę 200).
 4. Na stronie Rezerwacja wskaźnik Agnieszki spada z 73 do **63/100** (−10 za lekką szkodę z jej winy), kaucja nadal 500 zł.
 5. Błędy: rezerwacja #8 (termin minął) → „Termin rezerwacji minął”; płatność kartą bez wybranej karty → komunikat o karcie.
+
+## Strona 5 – Moje konto (klient)
+
+**Create Page → Blank Page**, numer `5`, nazwa `Moje konto`, pozycja w menu.
+Autoryzacja strony: `Klient`. Test jako michal.kaminski@gmail.com.
+
+### Region „Mój profil” (Classic Report, szablon Badge List, Pagination: No Pagination)
+
+```sql
+SELECT p.pr.poziom                                         AS "Poziom lojalności",
+       p.pr.rabat_proc || '%'                              AS "Rabat",
+       TO_CHAR(p.pr.wydano_12m, 'FM999G990') || ' zł'      AS "Wydano w 12 mies.",
+       NVL(TO_CHAR(p.pr.do_nastepnego_poziomu(), 'FM999G990') || ' zł',
+           'najwyższy poziom')                             AS "Do następnego poziomu",
+       p.pr.liczba_wypozyczen                              AS "Wypożyczenia"
+  FROM (SELECT pkg_klienci.f_profil_klienta(:G_USER_ID) AS pr FROM dual) p
+```
+
+### Region „Dane konta” (Classic Report, szablon *Value Attribute Pairs - Column*)
+
+```sql
+SELECT p.pr.imie_nazwisko                         AS "Imię i nazwisko",
+       p.pr.email                                 AS "E-mail",
+       p.pr.telefon                               AS "Telefon",
+       TO_CHAR(p.pr.klient_od, 'YYYY-MM-DD')      AS "Klient od",
+       NVL(p.pr.ulubiony_model, '-')              AS "Ulubiony model",
+       p.pr.szkody_z_winy                         AS "Szkody z mojej winy"
+  FROM (SELECT pkg_klienci.f_profil_klienta(:G_USER_ID) AS pr FROM dual) p
+```
+
+### Region „Moje karty” (Classic Report)
+
+```sql
+SELECT payment_details_id,
+       card_type                             AS "Typ",
+       '**** ' || card_last4                 AS "Numer",
+       card_holder_name                      AS "Właściciel",
+       TO_CHAR(expiry_date, 'MM/YYYY')       AS "Ważna do",
+       CASE WHEN expiry_date < TRUNC(SYSDATE)      THEN 'wygasła'
+            WHEN expiry_date < TRUNC(SYSDATE) + 60 THEN 'wygasa wkrótce'
+            ELSE 'aktywna' END               AS "Status",
+       'Usuń'                                AS usun
+  FROM payment_details
+ WHERE customer_id = :G_USER_ID
+ ORDER BY expiry_date DESC
+```
+Kolumna `PAYMENT_DETAILS_ID`: Type **Hidden Column**. Kolumna `USUN`: Type **Link**, Heading `Akcja`,
+Target → Type URL:
+`javascript:apex.confirm('Usunąć tę kartę?', {request:'USUN_KARTE', set:{'P5_KARTA_ID':'#PAYMENT_DETAILS_ID#'}});`
+Link Text `#USUN#`.
+Ukryte pole `P5_KARTA_ID` (Hidden, Value Protected: Off) w tym regionie.
+
+### Region „Dodaj kartę” (Static Content)
+
+| Pole | Typ | Ustawienia |
+|---|---|---|
+| `P5_NUMER` | Text Field | Label `Numer karty`; **Session State → Storage: Per Request (Memory Only)** |
+| `P5_WLASCICIEL` | Text Field | Label `Imię i nazwisko na karcie`; Start New Row: Off |
+| `P5_WAZNOSC` | Date Picker | Label `Ważna do`; Format Mask `YYYY-MM-DD`; Start New Row: Off |
+
+Przycisk `DODAJ_KARTE` („Dodaj kartę”, Submit Page, Hot).
+
+### Region „Zmiana hasła” (Static Content)
+
+`P5_STARE_HASLO`, `P5_NOWE_HASLO`, `P5_POWTORZ_HASLO` – wszystkie typu **Password**,
+Session State Storage: *Per Request (Memory Only)*. Przycisk `ZMIEN_HASLO` („Zmień hasło”, Submit Page).
+
+### Region „Historia wypożyczeń” (Dynamic Content)
+
+PL/SQL Function Body returning a CLOB: `RETURN pkg_wypozyczenia.f_historia_html(:G_USER_ID);`
+
+### Walidacje (Processing → Validations)
+
+1. `Uzupełnij dane karty` – Type *Expression* (PL/SQL):
+   `:P5_NUMER IS NOT NULL AND :P5_WLASCICIEL IS NOT NULL AND :P5_WAZNOSC IS NOT NULL`;
+   Error Message `Podaj numer karty, właściciela i datę ważności.`; When Button Pressed `DODAJ_KARTE`.
+2. `Hasła takie same` – Type *Expression* (PL/SQL): `:P5_NOWE_HASLO = :P5_POWTORZ_HASLO`;
+   Error Message `Nowe hasło i powtórzenie różnią się.`; Associated Item `P5_POWTORZ_HASLO`;
+   When Button Pressed `ZMIEN_HASLO`.
+
+### Procesy (Processing → Processes, Execution Point: **Processing**)
+
+a) `Dodaj kartę` – When Button Pressed `DODAJ_KARTE`:
+```sql
+DECLARE
+  l_id NUMBER;
+BEGIN
+  pkg_klienci.p_dodaj_karte(
+    p_customer_id   => :G_USER_ID,
+    p_numer_karty   => :P5_NUMER,
+    p_wlasciciel    => UPPER(:P5_WLASCICIEL),
+    p_data_waznosci => TO_DATE(:P5_WAZNOSC, 'YYYY-MM-DD'),
+    o_karta_id      => l_id);
+  apex_application.g_print_success_message := 'Karta została dodana.';
+END;
+```
+
+b) `Usuń kartę` – Server-side Condition *Request = Value* `USUN_KARTE`:
+```sql
+pkg_klienci.p_usun_karte(p_karta_id => :P5_KARTA_ID, p_customer_id => :G_USER_ID);
+apex_application.g_print_success_message := 'Karta została usunięta.';
+```
+
+c) `Zmień hasło` – When Button Pressed `ZMIEN_HASLO`:
+```sql
+pkg_klienci.p_zmien_haslo(
+  p_email       => :APP_USER,
+  p_stare_haslo => :P5_STARE_HASLO,
+  p_nowe_haslo  => :P5_NOWE_HASLO);
+apex_application.g_print_success_message := 'Hasło zostało zmienione.';
+```
+
+### Test strony 5 (jako Michał)
+
+| Akcja | Oczekiwany wynik |
+|---|---|
+| Wejście na stronę | profil, 2 karty (VISA ****4821, MASTERCARD ****6619), historia |
+| Dodaj `4111 1111 1111 1111`, MICHAL KAMINSKI, 2029-08-31 | „Karta została dodana.”, nowa VISA ****1111 |
+| Dodaj ponownie ten sam numer i datę | „Ta karta jest już zapisana na koncie klienta.” |
+| Dodaj `4111111111111112` | „Numer karty jest nieprawidłowy (błędna suma kontrolna).” (algorytm Luhna) |
+| Dodaj ważną kartę z datą 2020-01-01 | „Karta straciła ważność.” |
+| Usuń VISA ****4821 (użyta w płatnościach) | „Karta była używana w płatnościach – … nie można jej usunąć.” |
+| Usuń nową VISA ****1111 | „Karta została usunięta.” |
+| Zmiana hasła: złe obecne hasło | „Obecne hasło jest nieprawidłowe.” |
+| Zmiana hasła: nowe `abc` | „Hasło musi mieć min. 8 znaków…” |
+| Zmiana hasła: różne powtórzenie | „Nowe hasło i powtórzenie różnią się.” (walidacja APEX) |
+| `Haslo123!` → `Nowe1234!` | „Hasło zostało zmienione.”; potem zmień z powrotem na `Haslo123!` |
+| Wejście jako Anna (kierownik) | brak strony w menu / „Brak uprawnień do tej strony.” |
