@@ -398,3 +398,205 @@ apex_application.g_print_success_message := 'Hasło zostało zmienione.';
 | Zmiana hasła: różne powtórzenie | „Nowe hasło i powtórzenie różnią się.” (walidacja APEX) |
 | `Haslo123!` → `Nowe1234!` | „Hasło zostało zmienione.”; potem zmień z powrotem na `Haslo123!` |
 | Wejście jako Anna (kierownik) | brak strony w menu / „Brak uprawnień do tej strony.” |
+
+## Strona 6 – Flota i serwis (pracownik; cennik – kierownik)
+
+**Create Page → Blank Page**, numer `6`, nazwa `Flota i serwis`, pozycja w menu.
+Autoryzacja strony: `Pracownik`.
+
+### Region „Filtr” (Static Content)
+
+| Pole | Typ | Ustawienia |
+|---|---|---|
+| `P6_PROG` | Number Field | Label `Próg km do przeglądu`; Default `3000` |
+| `P6_ODDZIAL` | Select List | Label `Oddział`; LOV `SELECT branch_name d, branch_id r FROM branches ORDER BY 1`; Display Null Value: On (`Wszystkie oddziały`); Start New Row: Off |
+
+Dynamiczna akcja `Odśwież flotę`: Event *Change*, Items `P6_PROG,P6_ODDZIAL` →
+True: *Refresh* region „Auta do przeglądu”, druga akcja *Refresh* region „Obłożenie floty”.
+
+### Region „Auta do przeglądu” (Classic Report) – funkcja PIPELINED
+
+```sql
+SELECT nr_rejestracyjny AS "Nr rej.",
+       pojazd           AS "Pojazd",
+       oddzial          AS "Oddział",
+       przebieg         AS "Przebieg",
+       km_do_przegladu  AS "Km do przeglądu",
+       CASE pilnosc WHEN 'PRZETERMINOWANY' THEN 'przeterminowany'
+                    ELSE 'wkrótce' END AS "Pilność"
+  FROM TABLE(pkg_flota.f_auta_do_przegladu(NVL(:P6_PROG, 3000), :P6_ODDZIAL))
+ ORDER BY km_do_przegladu
+```
+Page Items to Submit: `P6_PROG,P6_ODDZIAL`. No Data Found: `Żadne auto nie wymaga przeglądu.`
+
+### Region „Skieruj do serwisu” (Static Content)
+
+| Pole | Typ | Ustawienia |
+|---|---|---|
+| `P6_AUTO` | Select List | Label `Pojazd`; LOV niżej; Display Null Value: On |
+| `P6_TYP` | Select List | Label `Rodzaj serwisu`; LOV `SELECT type_name d, maintenance_type_id r FROM maintenance_types ORDER BY 1`; Start New Row: Off |
+| `P6_OPIS` | Text Field | Label `Opis`; Start New Row: Off |
+
+```sql
+SELECT v.license_plate || ' – ' || m.make_name || ' ' || vt.model_name
+       || ' (' || CASE v.vehicle_status WHEN 'AVAILABLE'   THEN 'dostępne'
+                                        WHEN 'RENTED'      THEN 'wypożyczone'
+                                        WHEN 'MAINTENANCE' THEN 'w serwisie'
+                                        ELSE v.vehicle_status END || ')' AS d,
+       v.vehicle_id AS r
+  FROM vehicles v
+  JOIN vehicle_types vt ON vt.vehicle_type_id = v.vehicle_type_id
+  JOIN makes m          ON m.make_id = vt.make_id
+ WHERE v.vehicle_status <> 'RETIRED'
+ ORDER BY v.license_plate
+```
+Przycisk `SKIERUJ` („Skieruj do serwisu”, Submit Page, Hot).
+
+### Region „Auta w serwisie” (Classic Report)
+
+```sql
+SELECT mt.maintenance_id                         AS "Nr",
+       v.license_plate                           AS "Nr rej.",
+       t.type_name                               AS "Rodzaj",
+       TO_CHAR(mt.start_date, 'YYYY-MM-DD')      AS "Od",
+       TRUNC(SYSDATE) - mt.start_date            AS "Dni",
+       mt.description                            AS "Opis"
+  FROM maintenance mt
+  JOIN vehicles v           ON v.vehicle_id = mt.vehicle_id
+  JOIN maintenance_types t  ON t.maintenance_type_id = mt.maintenance_type_id
+ WHERE mt.end_date IS NULL
+ ORDER BY mt.start_date
+```
+No Data Found: `Brak aut w serwisie.`
+
+### Region „Zakończ serwis” (Static Content)
+
+| Pole | Typ | Ustawienia |
+|---|---|---|
+| `P6_SERWIS_ID` | Select List | Label `Serwis`; LOV niżej; Display Null Value: On |
+| `P6_KOSZT` | Number Field | Label `Koszt (zł)`; Start New Row: Off |
+| `P6_UWAGI` | Text Field | Label `Uwagi`; Start New Row: Off |
+
+```sql
+SELECT '#' || mt.maintenance_id || ' – ' || v.license_plate || ' – ' || t.type_name d,
+       mt.maintenance_id r
+  FROM maintenance mt
+  JOIN vehicles v          ON v.vehicle_id = mt.vehicle_id
+  JOIN maintenance_types t ON t.maintenance_type_id = mt.maintenance_type_id
+ WHERE mt.end_date IS NULL
+ ORDER BY mt.maintenance_id
+```
+Przycisk `ZAKONCZ` („Zakończ serwis”, Submit Page).
+
+### Region „Obłożenie floty – ostatnie 90 dni” (Classic Report)
+
+```sql
+SELECT nr_rejestracyjny AS "Nr rej.", pojazd AS "Pojazd", oddzial AS "Oddział",
+       dni_wynajmu AS "Dni wynajmu", oblozenie_proc || '%' AS "Obłożenie",
+       przychod AS "Przychód"
+  FROM TABLE(pkg_flota.f_oblozenie_floty(TRUNC(SYSDATE) - 90, TRUNC(SYSDATE), :P6_ODDZIAL))
+ ORDER BY oblozenie_proc DESC
+```
+Page Items to Submit: `P6_ODDZIAL`. Kolumna „Przychód”: Format Mask `999G990D00`.
+
+### Region „Cennik” (Static Content) – **Security → Authorization Scheme: `Kierownik`**
+
+Podregion / raport „Aktualne stawki” (Classic Report):
+```sql
+SELECT m.make_name || ' ' || vt.model_name AS "Model",
+       vt.category                         AS "Rodzaj",
+       vt.daily_rate                       AS "Stawka / dzień"
+  FROM vehicle_types vt
+  JOIN makes m ON m.make_id = vt.make_id
+ ORDER BY vt.category, vt.daily_rate
+```
+
+| Pole | Typ | Ustawienia |
+|---|---|---|
+| `P6_PROCENT` | Number Field | Label `Zmiana (%)`; Help: od -50 do 300 |
+| `P6_KATEGORIA` | Select List | Static `Osobowe;CAR,Dostawcze;TRUCK`; Display Null Value: On (`Wszystkie`); Start New Row: Off |
+
+Przycisk `ZMIEN_CENNIK` („Zmień cennik”, Submit Page), Authorization Scheme `Kierownik`.
+
+Raport „Odrzucone zmiany cennika” (Classic Report, ten sam region):
+```sql
+SELECT TO_CHAR(log_date, 'YYYY-MM-DD HH24:MI') AS "Kiedy",
+       error_message                           AS "Powód"
+  FROM error_log
+ WHERE source_name = 'PKG_FLOTA.P_ZMIEN_CENNIK'
+ ORDER BY log_id DESC
+ FETCH FIRST 5 ROWS ONLY
+```
+
+### Walidacje (When Button Pressed)
+
+| Nazwa | Typ | Przycisk | Komunikat |
+|---|---|---|---|
+| `Wybierz auto i rodzaj` | Expression: `:P6_AUTO IS NOT NULL AND :P6_TYP IS NOT NULL` | `SKIERUJ` | `Wybierz pojazd i rodzaj serwisu.` |
+| `Wybierz serwis` | Item is NOT NULL `P6_SERWIS_ID` | `ZAKONCZ` | `Wybierz serwis do zakończenia.` |
+| `Podaj procent` | Item is NOT NULL `P6_PROCENT` | `ZMIEN_CENNIK` | `Podaj procent zmiany.` |
+
+### Procesy (Execution Point: **Processing**)
+
+a) `Skieruj do serwisu` – When Button Pressed `SKIERUJ`:
+```sql
+DECLARE
+  l_id NUMBER;
+BEGIN
+  pkg_flota.p_skieruj_do_serwisu(
+    p_vehicle_id     => :P6_AUTO,
+    p_typ_id         => :P6_TYP,
+    p_employee_id    => :G_USER_ID,
+    p_opis           => :P6_OPIS,
+    o_maintenance_id => l_id);
+  apex_application.g_print_success_message := 'Auto skierowane do serwisu (zlecenie nr ' || l_id || ').';
+END;
+```
+
+b) `Zakończ serwis` – When Button Pressed `ZAKONCZ`:
+```sql
+pkg_flota.p_zakoncz_serwis(
+  p_maintenance_id => :P6_SERWIS_ID,
+  p_koszt          => :P6_KOSZT,
+  p_uwagi          => :P6_UWAGI);
+apex_application.g_print_success_message := 'Serwis zakończony, auto jest znowu dostępne.';
+```
+
+c) `Zmień cennik` – When Button Pressed `ZMIEN_CENNIK`:
+```sql
+DECLARE
+  l_zmienione PLS_INTEGER;
+  l_odrzucone PLS_INTEGER;
+BEGIN
+  pkg_flota.p_zmien_cennik(
+    p_procent   => :P6_PROCENT,
+    p_kategoria => :P6_KATEGORIA,
+    o_zmienione => l_zmienione,
+    o_odrzucone => l_odrzucone);
+  apex_application.g_print_success_message :=
+    'Zmieniono stawek: ' || l_zmienione || ', odrzucono: ' || l_odrzucone
+    || CASE WHEN l_odrzucone > 0 THEN ' (poza widełkami 50–1000 zł – patrz tabela poniżej).' END;
+END;
+```
+
+### Test strony 6 (jako Anna)
+
+| Akcja | Oczekiwany wynik |
+|---|---|
+| Wejście, próg 3000 | lista aut do przeglądu od najbardziej przeterminowanego (RZ 9012C) |
+| Zmiana oddziału na Warszawa Mokotów | lista i obłożenie tylko dla Warszawy (bez przeładowania strony) |
+| Zakończ serwis #4 (KR 77RAV), koszt 1150 | „Serwis zakończony…”, KR 77RAV znika z „Auta w serwisie” |
+| Ponowne zakończenie tego samego (jeśli zostanie na liście) | „Serwis nr 4 został już zakończony…” |
+| Skieruj KR 4T3SL (Tesla) – Przegląd okresowy | „Auto skierowane do serwisu (zlecenie nr 1xx)” |
+| Skieruj ponownie KR 4T3SL | „Pojazd KR 4T3SL jest już w serwisie.” |
+| Skieruj RZ 5678B (wypożyczone) | „…ma status RENTED – do serwisu można skierować tylko auto dostępne.” |
+| Cennik: -60% | „Zmiana cennika musi wynosić od -50% do +300%…” (błąd -20012) |
+| Cennik: +250%, Osobowe | „Zmieniono stawek: 5, odrzucono: 1”; w tabeli odrzuconych Tesla Model 3 299 → 1046.5 |
+
+Po teście cennika przywróć stawki w SQL Commands (jedno polecenie):
+```sql
+UPDATE vehicle_types SET daily_rate = CASE vehicle_type_id
+  WHEN 1 THEN 159 WHEN 2 THEN 179 WHEN 3 THEN 149 WHEN 4 THEN 299
+  WHEN 5 THEN 249 WHEN 6 THEN 279 WHEN 7 THEN 259 WHEN 8 THEN 219 END
+```
+i zakończ serwis Tesli na stronie 6 (żeby była dostępna do rezerwacji).
