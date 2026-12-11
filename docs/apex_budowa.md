@@ -11,13 +11,15 @@ na apex.oracle.com (APEX 26.2).
 | Logowanie z bazy (`pkg_klienci.f_zaloguj`), role, obsługa błędów | gotowe |
 | Strona 1 – Home | gotowa |
 | Strona 2 – Dashboard (kierownik) | gotowa |
-| Strona 3 – Rezerwacja | gotowa (+ region „Historia wypożyczeń”, patrz niżej) |
+| Strona 3 – Rezerwacja | gotowa, z regionem „Historia wypożyczeń” (kursor referencyjny) |
 | Strona 4 – Wydania i zwroty (pracownik) | gotowa, przetestowana 11.12.2026 (rez. #140) |
 | Kolejne strony: Moje konto, Flota i serwis, Klienci, Cennik, Raporty | plan |
 
 **Zasada bezpieczeństwa:** po każdej skończonej stronie zrób eksport aplikacji
 (App Builder → aplikacja → **Export / Import → Export** → plik `f173508.sql`)
-i dodaj go do repozytorium w folderze `apex/`. Aplikacja istnieje tylko na
+i dodaj go do repozytorium w folderze `apex/`.
+
+Ostatni eksport: `apex/f173508.sql` – 11.12.2026 (strony 1–4). Aplikacja istnieje tylko na
 serwerze apex.oracle.com – eksport to jedyna kopia zapasowa.
 
 ## Zasady przy wgrywaniu skryptów (SQL Workshop → SQL Scripts → Upload)
