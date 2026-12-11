@@ -13,7 +13,8 @@ na apex.oracle.com (APEX 26.2).
 | Strona 2 – Dashboard (kierownik) | gotowa |
 | Strona 3 – Rezerwacja | gotowa, z regionem „Historia wypożyczeń” (kursor referencyjny) |
 | Strona 4 – Wydania i zwroty (pracownik) | gotowa, przetestowana 11.12.2026 (rez. #140) |
-| Kolejne strony: Moje konto, Flota i serwis, Klienci, Cennik, Raporty | plan |
+| Strona 5 – Moje konto (klient) | gotowa, przetestowana 11.12.2026 |
+| Kolejne strony: Flota i serwis, Klienci, Cennik, Raporty | plan |
 
 **Zasada bezpieczeństwa:** po każdej skończonej stronie zrób eksport aplikacji
 (App Builder → aplikacja → **Export / Import → Export** → plik `f173508.sql`)
@@ -270,7 +271,7 @@ Jako Anna (MANAGER):
 4. Na stronie Rezerwacja wskaźnik Agnieszki spada z 73 do **63/100** (−10 za lekką szkodę z jej winy), kaucja nadal 500 zł.
 5. Błędy: rezerwacja #8 (termin minął) → „Termin rezerwacji minął”; płatność kartą bez wybranej karty → komunikat o karcie.
 
-## Strona 5 – Moje konto (klient)
+## Strona 5 – Moje konto (klient) – gotowa
 
 **Create Page → Blank Page**, numer `5`, nazwa `Moje konto`, pozycja w menu.
 Autoryzacja strony: `Klient`. Test jako michal.kaminski@gmail.com.
