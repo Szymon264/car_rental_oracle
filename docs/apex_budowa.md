@@ -601,3 +601,140 @@ UPDATE vehicle_types SET daily_rate = CASE vehicle_type_id
   WHEN 5 THEN 249 WHEN 6 THEN 279 WHEN 7 THEN 259 WHEN 8 THEN 219 END
 ```
 i zakończ serwis Tesli na stronie 6 (żeby była dostępna do rezerwacji).
+
+## Strona 6 – uzupełnienie (pełne pokrycie PKG_FLOTA)
+
+Najpierw w SQL Scripts wgraj i uruchom **`12_apex_pomocnicze.sql`** (funkcja `f_dbms_output_html`).
+
+### Region „Pojazdy” (Classic Report) – F1 `f_km_do_przegladu`, F5 `f_koszt_serwisu`
+```sql
+SELECT v.license_plate                                AS "Nr rej.",
+       m.make_name || ' ' || vt.model_name            AS "Pojazd",
+       b.branch_name                                  AS "Oddział",
+       CASE v.vehicle_status WHEN 'AVAILABLE'   THEN 'dostępne'
+                             WHEN 'RENTED'      THEN 'wypożyczone'
+                             WHEN 'MAINTENANCE' THEN 'w serwisie' END AS "Status",
+       v.mileage                                      AS "Przebieg",
+       pkg_flota.f_km_do_przegladu(v.vehicle_id)      AS "Km do przeglądu",
+       pkg_flota.f_koszt_serwisu(v.vehicle_id)        AS "Koszt serwisu (zł)"
+  FROM vehicles v
+  JOIN vehicle_types vt ON vt.vehicle_type_id = v.vehicle_type_id
+  JOIN makes m          ON m.make_id = vt.make_id
+  JOIN branches b       ON b.branch_id = v.branch_id
+ WHERE v.vehicle_status <> 'RETIRED'
+   AND (:P6_ODDZIAL IS NULL OR v.branch_id = :P6_ODDZIAL)
+ ORDER BY b.branch_name, v.license_plate
+```
+Page Items to Submit: `P6_ODDZIAL`. Dodaj ten region do dynamicznej akcji „Odśwież flotę” (kolejna akcja *Refresh*).
+
+### Region „Dodaj pojazd” (Static Content) – P4 `p_dodaj_pojazd`
+
+| Pole | Typ | Ustawienia |
+|---|---|---|
+| `P6_NOWY_ODDZIAL` | Select List | Label `Oddział`; LOV `SELECT branch_name d, branch_id r FROM branches ORDER BY 1` |
+| `P6_NOWY_TYP` | Select List | Label `Model`; LOV niżej; Start New Row: Off |
+| `P6_NR_REJ` | Text Field | Label `Nr rejestracyjny`; Start New Row: Off |
+| `P6_VIN` | Text Field | Label `VIN (17 znaków)` |
+| `P6_KOLOR` | Text Field | Label `Kolor`; Start New Row: Off |
+| `P6_PRZEBIEG` | Number Field | Label `Przebieg`; Default `0`; Start New Row: Off |
+
+```sql
+SELECT m.make_name || ' ' || vt.model_name || ' ' || vt.production_year
+       || ' (' || vt.daily_rate || ' zł/dzień)' d,
+       vt.vehicle_type_id r
+  FROM vehicle_types vt JOIN makes m ON m.make_id = vt.make_id
+ ORDER BY 1
+```
+Przycisk `DODAJ_POJAZD` („Dodaj pojazd”, Submit Page).
+
+### Region „Przenieś / wycofaj pojazd” (Static Content) – P3 `p_przenies_auto`, P5 `p_wycofaj_pojazd`
+
+| Pole | Typ | Ustawienia |
+|---|---|---|
+| `P6_POJAZD` | Select List | Label `Pojazd`; ten sam LOV co `P6_AUTO`; Display Null Value: On |
+| `P6_ODDZIAL_DOCELOWY` | Select List | Label `Oddział docelowy`; LOV oddziałów; Display Null Value: On; Start New Row: Off |
+
+Przyciski:
+- `PRZENIES` („Przenieś do oddziału”, Submit Page),
+- `WYCOFAJ` („Wycofaj z floty”) – Behavior → Action **Redirect to URL**, Target URL:
+  `javascript:apex.confirm('Na pewno wycofać pojazd z floty?', 'WYCOFAJ');`
+
+### Region „Raport oddziału od początku roku” (Classic Report, szablon Value Attribute Pairs - Column) – F3 `f_raport_oddzialu`
+```sql
+SELECT r.rap.oddzial                    AS "Oddział",
+       r.rap.liczba_wypozyczen          AS "Wypożyczenia",
+       r.rap.przychod_najem             AS "Przychód z najmu",
+       r.rap.oplaty_szkody              AS "Opłaty za szkody",
+       r.rap.kaucje_pobrane             AS "Kaucje pobrane",
+       r.rap.zwroty                     AS "Zwroty kaucji",
+       r.rap.koszt_serwisu              AS "Koszt serwisu",
+       r.rap.saldo()                    AS "Saldo",
+       r.rap.srednia_na_wypozyczenie()  AS "Średnio na wypożyczenie"
+  FROM (SELECT pkg_flota.f_raport_oddzialu(:P6_ODDZIAL, TRUNC(SYSDATE, 'YYYY'), TRUNC(SYSDATE)) AS rap
+          FROM dual) r
+```
+Page Items to Submit: `P6_ODDZIAL`. Server-side Condition: *Item is NOT NULL* `P6_ODDZIAL`
+(raport pokazuje się po wybraniu oddziału w filtrze – strona musi się wtedy przeładować,
+więc w `P6_ODDZIAL` ustaw **Page Action on Selection: Submit Page** i usuń z dynamicznej akcji
+odświeżanie, bo nie będzie potrzebne).
+
+### Region „Raport floty (tekst)” (Dynamic Content, szablon Collapsible) – P6 `p_drukuj_raport_floty`
+PL/SQL Function Body returning a CLOB:
+```sql
+DBMS_OUTPUT.ENABLE(NULL);
+pkg_flota.p_drukuj_raport_floty(TRUNC(SYSDATE, 'YYYY'), TRUNC(SYSDATE));
+RETURN f_dbms_output_html;
+```
+
+### Walidacje i procesy (Processing)
+
+Walidacje (When Button Pressed):
+- `Dane pojazdu` – Expression `:P6_NOWY_ODDZIAL IS NOT NULL AND :P6_NOWY_TYP IS NOT NULL`, przycisk `DODAJ_POJAZD`, komunikat `Wybierz oddział i model.`
+- `Wybierz pojazd` – Expression `:P6_POJAZD IS NOT NULL`, Server-side Condition *Request is contained in Value* `PRZENIES,WYCOFAJ`, komunikat `Wybierz pojazd.`
+
+Procesy:
+
+a) `Dodaj pojazd` – When Button Pressed `DODAJ_POJAZD`:
+```sql
+DECLARE
+  l_id NUMBER;
+BEGIN
+  pkg_flota.p_dodaj_pojazd(
+    p_branch_id       => :P6_NOWY_ODDZIAL,
+    p_vehicle_type_id => :P6_NOWY_TYP,
+    p_nr_rej          => :P6_NR_REJ,
+    p_vin             => :P6_VIN,
+    p_kolor           => :P6_KOLOR,
+    p_przebieg        => NVL(:P6_PRZEBIEG, 0),
+    o_vehicle_id      => l_id);
+  apex_application.g_print_success_message := 'Dodano pojazd (ID ' || l_id || ').';
+END;
+```
+
+b) `Przenieś pojazd` – When Button Pressed `PRZENIES`:
+```sql
+pkg_flota.p_przenies_auto(p_vehicle_id => :P6_POJAZD, p_branch_docelowy => :P6_ODDZIAL_DOCELOWY);
+apex_application.g_print_success_message := 'Pojazd przeniesiony.';
+```
+
+c) `Wycofaj pojazd` – Server-side Condition *Request = Value* `WYCOFAJ`:
+```sql
+pkg_flota.p_wycofaj_pojazd(p_vehicle_id => :P6_POJAZD);
+apex_application.g_print_success_message := 'Pojazd wycofany z floty.';
+```
+
+### Test uzupełnienia
+
+| Akcja | Oczekiwany wynik |
+|---|---|
+| Region „Pojazdy” | km do przeglądu jak w liście przeglądów; koszt serwisu np. WA 3REN7 = 850, RZ 1234A = 400 |
+| Dodaj: Rzeszów Centrum, Golf, `RZ 777TE`, VIN `WVWZZZ1KZAW000777`, Biały, 100 | „Dodano pojazd (ID 1xx)” |
+| Dodaj ponownie ten sam numer/VIN | „Pojazd o numerze RZ 777TE lub VIN … już istnieje w bazie.” |
+| Dodaj z VIN `ABC` | „VIN musi mieć 17 znaków (cyfry i litery bez I, O, Q).” |
+| Przenieś RZ 777TE → Kraków Lotnisko | „Pojazd przeniesiony.” |
+| Przenieś RZ 777TE → Kraków Lotnisko ponownie | „Pojazd RZ 777TE już jest w tym oddziale.” |
+| Przenieś RZ 5678B (wypożyczone) | „…przenieść można tylko auto dostępne.” |
+| Wycofaj RZ 777TE (potwierdź) | „Pojazd wycofany z floty.”, auto znika z list |
+| Wycofaj RZ 5678B | „Nie można wycofać pojazdu RZ 5678B (status: RENTED).” |
+| Filtr: Rzeszów Centrum | pojawia się raport oddziału z saldem i średnią |
+| Rozwiń „Raport floty (tekst)” | tekstowy raport wszystkich oddziałów (z DBMS_OUTPUT) |
