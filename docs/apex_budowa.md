@@ -12,7 +12,7 @@ na apex.oracle.com (APEX 26.2).
 | Strona 1 – Home | gotowa |
 | Strona 2 – Dashboard (kierownik) | gotowa |
 | Strona 3 – Rezerwacja | gotowa (+ region „Historia wypożyczeń”, patrz niżej) |
-| Strona 4 – Wydania i zwroty (pracownik) | do zrobienia |
+| Strona 4 – Wydania i zwroty (pracownik) | gotowa, przetestowana 11.12.2026 (rez. #140) |
 | Kolejne strony: Moje konto, Flota i serwis, Klienci, Cennik, Raporty | plan |
 
 **Zasada bezpieczeństwa:** po każdej skończonej stronie zrób eksport aplikacji
@@ -90,7 +90,10 @@ Walidacja dat, proces `Utwórz rezerwację` (request `REZERWUJ`) wywołujący
 Funkcja `f_historia_html` odczytuje w pętli kursor silnie typowany zwrócony
 przez `f_historia_klienta` i składa tabelę HTML.
 
-## Strona 4 – Wydania i zwroty (do zrobienia)
+## Strona 4 – Wydania i zwroty (gotowa)
+
+> **Uwaga:** procesy wydania/zwrotu muszą mieć *Execution → Point = Processing*
+> (nie *Before Header*), a warunek regionu to osobne zapytanie – nie zapytanie raportu.
 
 **Create Page → Blank Page**, numer `4`, nazwa `Wydania i zwroty`, pozycja w menu.
 Autoryzacja strony: `Pracownik`.
@@ -101,7 +104,9 @@ Autoryzacja strony: `Pracownik`.
 ```sql
 SELECT '#' || b.booking_id || ' – ' || u.last_name || ' ' || u.first_name
        || ' – ' || v.license_plate || ' ('
-       || CASE b.booking_status WHEN 'RESERVED' THEN 'do wydania' ELSE 'do zwrotu' END
+       || CASE b.booking_status WHEN 'RESERVED' THEN 'do wydania'
+                               WHEN 'ACTIVE'   THEN 'do zwrotu'
+                               ELSE 'zakończona' END
        || ', ' || TO_CHAR(b.start_date, 'YYYY-MM-DD')
        || ' → ' || TO_CHAR(b.planned_end_date, 'YYYY-MM-DD') || ')' AS d,
        b.booking_id AS r
@@ -109,6 +114,7 @@ SELECT '#' || b.booking_id || ' – ' || u.last_name || ' ' || u.first_name
   JOIN users u    ON u.user_id    = b.customer_id
   JOIN vehicles v ON v.vehicle_id = b.vehicle_id
  WHERE b.booking_status IN ('RESERVED', 'ACTIVE')
+    OR b.booking_id = :P4_BOOKING_ID
  ORDER BY b.booking_status DESC, b.start_date
 ```
 Display Null Value: On (`- wybierz rezerwację -`), Display Extra Values: On,
