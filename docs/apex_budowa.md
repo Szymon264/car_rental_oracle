@@ -675,8 +675,8 @@ SELECT r.rap.oddzial                    AS "Oddział",
 ```
 Page Items to Submit: `P6_ODDZIAL`. Server-side Condition: *Item is NOT NULL* `P6_ODDZIAL`
 (raport pokazuje się po wybraniu oddziału w filtrze – strona musi się wtedy przeładować,
-więc w `P6_ODDZIAL` ustaw **Page Action on Selection: Submit Page** i usuń z dynamicznej akcji
-odświeżanie, bo nie będzie potrzebne).
+więc w `P6_ODDZIAL` ustaw **Page Action on Selection: Submit Page**; dynamiczna akcja
+może zostać – nadal odświeża listę po zmianie progu km).
 
 ### Region „Raport floty (tekst)” (Dynamic Content, szablon Collapsible) – P6 `p_drukuj_raport_floty`
 PL/SQL Function Body returning a CLOB:
