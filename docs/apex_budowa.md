@@ -15,7 +15,9 @@ na apex.oracle.com (APEX 26.2).
 | Strona 4 – Wydania i zwroty (pracownik) | gotowa, przetestowana 11.12.2026 (rez. #140) |
 | Strona 5 – Moje konto (klient) | gotowa, przetestowana 11.12.2026 |
 | Strona 6 – Flota i serwis (+ cennik dla kierownika) | gotowa, przetestowana 11.12.2026 |
-| Kolejne: uzupełnienie strony 6, Klienci (7), Raporty (8) | plan – pokrycie wszystkich podprogramów pakietów |
+| Uzupełnienie strony 6 (cała PKG_FLOTA) | gotowe, przetestowane 11.12.2026 |
+| Strona 7 – Klienci i rezerwacje | instrukcja gotowa |
+| Strona 8 – Raporty (PKG_ANALITYKA) | plan |
 
 **Zasada bezpieczeństwa:** po każdej skończonej stronie zrób eksport aplikacji
 (App Builder → aplikacja → **Export / Import → Export** → plik `f173508.sql`)
@@ -720,6 +722,7 @@ apex_application.g_print_success_message := 'Pojazd przeniesiony.';
 c) `Wycofaj pojazd` – Server-side Condition *Request = Value* `WYCOFAJ`:
 ```sql
 pkg_flota.p_wycofaj_pojazd(p_vehicle_id => :P6_POJAZD);
+:P6_POJAZD := NULL;   -- wycofane auto znika z listy wyboru
 apex_application.g_print_success_message := 'Pojazd wycofany z floty.';
 ```
 
@@ -738,3 +741,194 @@ apex_application.g_print_success_message := 'Pojazd wycofany z floty.';
 | Wycofaj RZ 5678B | „Nie można wycofać pojazdu RZ 5678B (status: RENTED).” |
 | Filtr: Rzeszów Centrum | pojawia się raport oddziału z saldem i średnią |
 | Rozwiń „Raport floty (tekst)” | tekstowy raport wszystkich oddziałów (z DBMS_OUTPUT) |
+
+
+## Strona 7 – Klienci i rezerwacje (pracownik)
+
+Wymaga ponownego uruchomienia **`12_apex_pomocnicze.sql`** (doszła funkcja `f_rezerwacje_html`).
+
+**Create Page → Blank Page**, numer `7`, nazwa `Klienci`, pozycja w menu. Autoryzacja: `Pracownik`.
+
+### Region „Rezerwacje” (Dynamic Content) – F9 `f_rezerwacje` (SYS_REFCURSOR + dynamiczny SQL)
+
+| Pole | Typ | Ustawienia |
+|---|---|---|
+| `P7_STATUS` | Select List | Static `Zarezerwowane;RESERVED,W trakcie;ACTIVE,Zakończone;COMPLETED,Anulowane;CANCELLED`; Display Null Value: On (`Wszystkie`); **Page Action on Selection: Submit Page** |
+| `P7_SORT` | Select List | Static `Wg daty;DATA,Wg klienta;KLIENT,Wg kosztu;KOSZT`; Display Null Value: Off; Start New Row: Off; **Page Action on Selection: Submit Page** |
+
+PL/SQL Function Body returning a CLOB:
+```sql
+RETURN f_rezerwacje_html(:P7_STATUS, NVL(:P7_SORT, 'DATA'));
+```
+
+### Region „Anuluj rezerwację” (Static Content) – P2 `p_anuluj_rezerwacje`
+
+`P7_REZ` – Select List, LOV:
+```sql
+SELECT '#' || b.booking_id || ' – ' || u.last_name || ' ' || u.first_name
+       || ' – ' || v.license_plate || ' (' || TO_CHAR(b.start_date, 'YYYY-MM-DD') || ')' d,
+       b.booking_id r
+  FROM bookings b
+  JOIN users u    ON u.user_id = b.customer_id
+  JOIN vehicles v ON v.vehicle_id = b.vehicle_id
+ WHERE b.booking_status = 'RESERVED'
+ ORDER BY b.start_date
+```
+Display Null Value: On. Przycisk `ANULUJ` („Anuluj rezerwację”) – Action **Redirect to URL**:
+`javascript:apex.confirm('Anulować wybraną rezerwację?', 'ANULUJ');`
+
+### Region „Kalkulator wynajmu” (Static Content) – F1 `f_czy_dostepne`, F2 `f_oblicz_koszt`
+
+| Pole | Typ | Ustawienia |
+|---|---|---|
+| `P7_K_AUTO` | Select List | LOV jak `P6_AUTO` na stronie 6 |
+| `P7_K_OD` | Date Picker | Format `YYYY-MM-DD`; Start New Row: Off |
+| `P7_K_DO` | Date Picker | Format `YYYY-MM-DD`; Start New Row: Off |
+| `P7_K_KOD` | Text Field | Label `Kod rabatowy`; Start New Row: Off |
+
+Przycisk `OBLICZ` („Oblicz”, Submit Page).
+
+Podregion „Wynik” (Classic Report, szablon Value Attribute Pairs - Column),
+Server-side Condition: *Request = Value* `OBLICZ`:
+```sql
+SELECT CASE pkg_wypozyczenia.f_czy_dostepne(:P7_K_AUTO,
+                TO_DATE(:P7_K_OD, 'YYYY-MM-DD'), TO_DATE(:P7_K_DO, 'YYYY-MM-DD'))
+         WHEN 1 THEN 'tak' ELSE 'NIE – auto zajęte lub niedostępne' END AS "Dostępne w terminie",
+       k.ko.liczba_dni      AS "Dni",
+       k.ko.stawka_dzienna  AS "Stawka",
+       k.ko.kwota_bazowa    AS "Kwota bazowa",
+       k.ko.rabat_proc      AS "Rabat (%)",
+       k.ko.kwota_rabatu    AS "Kwota rabatu",
+       k.ko.suma            AS "Do zapłaty",
+       k.ko.opis()          AS "Opis"
+  FROM (SELECT pkg_wypozyczenia.f_oblicz_koszt(:P7_K_AUTO,
+                 TO_DATE(:P7_K_OD, 'YYYY-MM-DD'), TO_DATE(:P7_K_DO, 'YYYY-MM-DD'),
+                 :P7_K_KOD) AS ko
+          FROM dual) k
+```
+
+### Region „Klienci” (Classic Report) – PKG_KLIENCI F4, F5; PKG_WYPOZYCZENIA F4
+```sql
+SELECT u.last_name || ' ' || u.first_name                          AS "Klient",
+       u.email                                                     AS "E-mail",
+       pkg_klienci.f_poziom_lojalnosci(c.user_id)                  AS "Poziom",
+       pkg_klienci.f_rabat_lojalnosciowy(c.user_id) || '%'         AS "Rabat",
+       CASE pkg_wypozyczenia.f_czy_klient_uprawniony(c.user_id)
+         WHEN 1 THEN 'tak' ELSE 'nie' END                          AS "Może wypożyczać"
+  FROM customers c
+  JOIN users u ON u.user_id = c.user_id
+ ORDER BY u.last_name, u.first_name
+```
+
+### Region „Karty wygasające” (Classic Report) – F7 `f_karty_wygasajace`
+`P7_DNI` – Number Field, Label `W ciągu dni`, Default `365`, Page Action… (Number Field nie ma –
+dodaj przycisk `POKAZ_KARTY` „Pokaż”, Submit Page).
+```sql
+SELECT klient AS "Klient", email AS "E-mail", typ_karty AS "Typ",
+       '**** ' || ostatnie_cyfry AS "Numer",
+       TO_CHAR(data_waznosci, 'MM/YYYY') AS "Ważna do",
+       CASE WHEN dni_do_wygasniecia < 0 THEN 'wygasła'
+            ELSE dni_do_wygasniecia || ' dni' END AS "Pozostało"
+  FROM TABLE(pkg_klienci.f_karty_wygasajace(NVL(:P7_DNI, 365)))
+ ORDER BY dni_do_wygasniecia
+```
+No Data Found: `Brak kart wygasających w tym okresie.`
+
+### Region „Rejestracja klienta” (Static Content) – P1 `p_zarejestruj_klienta`
+
+Pola (Text Field, chyba że napisano inaczej): `P7_IMIE`, `P7_NAZWISKO`, `P7_EMAIL`, `P7_TELEFON`,
+`P7_ULICA`, `P7_MIASTO`, `P7_WOJ`, `P7_KOD_POCZT`, `P7_DATA_UR` (Date Picker `YYYY-MM-DD`),
+`P7_PRAWO_JAZDY`, `P7_DATA_PJ` (Date Picker `YYYY-MM-DD`), `P7_HASLO` (Password,
+Storage: Per Request). Ustaw po 3 pola w wierszu (Start New Row: Off).
+Przycisk `ZAREJESTRUJ` („Zarejestruj klienta”, Submit Page).
+
+### Region „Konto klienta” (Static Content) – P2 `p_ustaw_haslo`, P6 `p_anonimizuj_klienta`, P6 `p_drukuj_historie_klienta`
+
+| Pole | Typ | Ustawienia |
+|---|---|---|
+| `P7_KLIENT` | Select List | LOV jak `P3_KLIENT` (klienci); Display Null Value: On; **Page Action on Selection: Submit Page** |
+| `P7_NOWE_HASLO` | Password | Label `Nowe hasło`; Storage: Per Request; Start New Row: Off |
+
+Przyciski:
+- `USTAW_HASLO` („Ustaw nowe hasło”, Submit Page),
+- `ANONIMIZUJ` („Anonimizuj klienta (RODO)”) – Action Redirect to URL:
+  `javascript:apex.confirm('Dane klienta zostaną nieodwracalnie usunięte. Kontynuować?', 'ANONIMIZUJ');`
+
+Podregion „Historia klienta (raport tekstowy)” (Dynamic Content), Server-side Condition *Item is NOT NULL* `P7_KLIENT`:
+```sql
+DBMS_OUTPUT.ENABLE(NULL);
+pkg_wypozyczenia.p_drukuj_historie_klienta(:P7_KLIENT);
+RETURN f_dbms_output_html;
+```
+
+### Walidacje (When Button Pressed / Request)
+
+| Nazwa | Warunek | Kiedy | Komunikat |
+|---|---|---|---|
+| Wybierz rezerwację | Item is NOT NULL `P7_REZ` | Request = `ANULUJ` | `Wybierz rezerwację do anulowania.` |
+| Dane kalkulatora | Expression `:P7_K_AUTO IS NOT NULL AND :P7_K_OD IS NOT NULL AND :P7_K_DO IS NOT NULL` | przycisk `OBLICZ` | `Wybierz auto i daty.` |
+| Wybierz klienta | Item is NOT NULL `P7_KLIENT` | Request is contained in `USTAW_HASLO,ANONIMIZUJ` | `Wybierz klienta.` |
+
+### Procesy (Processing)
+
+a) `Anuluj rezerwację` – Request = Value `ANULUJ`:
+```sql
+pkg_wypozyczenia.p_anuluj_rezerwacje(p_booking_id => :P7_REZ);
+:P7_REZ := NULL;
+apex_application.g_print_success_message := 'Rezerwacja anulowana (wpłacona kaucja zwrócona).';
+```
+
+b) `Zarejestruj klienta` – przycisk `ZAREJESTRUJ`:
+```sql
+DECLARE
+  l_id NUMBER;
+BEGIN
+  pkg_klienci.p_zarejestruj_klienta(
+    p_imie             => :P7_IMIE,
+    p_nazwisko         => :P7_NAZWISKO,
+    p_ulica            => :P7_ULICA,
+    p_miasto           => :P7_MIASTO,
+    p_wojewodztwo      => :P7_WOJ,
+    p_kod_pocztowy     => :P7_KOD_POCZT,
+    p_data_urodzenia   => TO_DATE(:P7_DATA_UR, 'YYYY-MM-DD'),
+    p_email            => :P7_EMAIL,
+    p_telefon          => :P7_TELEFON,
+    p_haslo            => :P7_HASLO,
+    p_nr_prawa_jazdy   => :P7_PRAWO_JAZDY,
+    p_data_prawa_jazdy => TO_DATE(:P7_DATA_PJ, 'YYYY-MM-DD'),
+    o_user_id          => l_id);
+  apex_application.g_print_success_message := 'Zarejestrowano klienta (ID ' || l_id || ').';
+END;
+```
+
+c) `Ustaw hasło` – przycisk `USTAW_HASLO`:
+```sql
+pkg_klienci.p_ustaw_haslo(p_user_id => :P7_KLIENT, p_nowe_haslo => :P7_NOWE_HASLO);
+apex_application.g_print_success_message := 'Hasło klienta zostało ustawione.';
+```
+
+d) `Anonimizuj klienta` – Request = Value `ANONIMIZUJ`:
+```sql
+pkg_klienci.p_anonimizuj_klienta(p_customer_id => :P7_KLIENT);
+apex_application.g_print_success_message := 'Dane klienta zostały zanonimizowane.';
+```
+
+### Test strony 7 (jako Anna)
+
+| Akcja | Oczekiwany wynik |
+|---|---|
+| Rezerwacje: status Wszystkie, sort. Wg kosztu | tabela z kursora, najdroższe na górze |
+| Status: Zakończone | tylko zakończone; licznik „Liczba rezerwacji: …” |
+| Anuluj #8 (Kozłowski) | „Rezerwacja anulowana…”, #8 znika z listy |
+| Kalkulator: RZ 1234A, 2026-12-20 → 2026-12-23 | dostępne: tak, 3 dni × 159 = 477 |
+| Kalkulator z kodem `LATO26` | błąd z pakietu o nieważnym kodzie (-20003) |
+| Kalkulator: RZ 5678B (wypożyczone), dziś → +2 dni | „NIE – auto zajęte…” |
+| Rejestracja: Jan Testowy, jan.testowy@test.pl, 600123456, ul. Prosta 1, Rzeszów, podkarpackie, 35-001, 1995-05-05, PL-12345/15, 2015-06-01, hasło `Testowe123` | „Zarejestrowano klienta (ID 1xx)” |
+| To samo jeszcze raz | „Konto z adresem jan.testowy@test.pl już istnieje.” |
+| Kod pocztowy `35001` | „Kod pocztowy musi mieć format 00-000.” |
+| Data urodzenia 2010-01-01 | „Rejestracja możliwa od 18. roku życia.” |
+| Konto klienta: Jan Testowy, nowe hasło `Nowe1234` | „Hasło klienta zostało ustawione.” (logowanie jako jan.testowy działa) |
+| Konto klienta: Joanna Dąbrowska → Anonimizuj | „Klient ma … aktywnych lub przyszłych rezerwacji – anonimizacja niemożliwa.” |
+| Konto klienta: Jan Testowy → Anonimizuj | „Dane klienta zostały zanonimizowane.”, na liście „Anonim Klient #1xx” |
+| Konto klienta: wybór Agnieszki | raport tekstowy jej historii (DBMS_OUTPUT) |
+| Karty wygasające (365 dni) | karty ważne do 2027 r. (np. Joanna VISA ****3047 06/2027) |
