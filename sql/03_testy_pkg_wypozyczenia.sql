@@ -388,5 +388,84 @@ SELECT log_id, TO_CHAR(log_date, 'HH24:MI:SS') AS czas, source_name, error_code,
  FETCH FIRST 10 ROWS ONLY;
 
 
+/* ---------------------------------------------------------------------
+   TEST 11 – F3 jako funkcja PIPELINED + przerwanie pobierania (NO_DATA_NEEDED)
+   Oczekiwane: 3 najtańsze wolne auta za miesiąc (pierwszy: KR 1GOLF, 447,00);
+               zapytanie pobiera tylko 3 wiersze, funkcja kończy pracę bez błędu
+   --------------------------------------------------------------------- */
+SELECT nr_rejestracyjny, marka, model_auta, oddzial, koszt_szacowany
+  FROM TABLE(pkg_wypozyczenia.f_dostepne_auta(TRUNC(SYSDATE) + 30, TRUNC(SYSDATE) + 33))
+ FETCH FIRST 3 ROWS ONLY;
+
+
+/* ---------------------------------------------------------------------
+   TEST 12 – kursory referencyjne
+   Oczekiwane:
+     a) F8 (silnie typowany) dla klienta 6: 2 wiersze – #10 anulowana, #2 zakończona
+     b) F9 (SYS_REFCURSOR) zakończone wg kosztu malejąco: pierwsza #2 – 1674.40
+     c) nieznane sortowanie = błąd -20015
+     d) F10: tabela HTML zaczynająca się od <table
+   --------------------------------------------------------------------- */
+DECLARE
+  l_cur     pkg_wypozyczenia.t_historia_cur;
+  r         pkg_wypozyczenia.t_historia_rec;
+  l_rc      SYS_REFCURSOR;
+  l_id      NUMBER;
+  l_klient  VARCHAR2(110);
+  l_nr      VARCHAR2(10);
+  l_od      DATE;
+  l_do      DATE;
+  l_status  VARCHAR2(10);
+  l_koszt   NUMBER;
+  l_html    CLOB;
+BEGIN
+  DBMS_OUTPUT.PUT_LINE('=== TEST 12: kursory referencyjne ===');
+
+  DBMS_OUTPUT.PUT_LINE('a) historia klienta 6 (kursor silnie typowany):');
+  l_cur := pkg_wypozyczenia.f_historia_klienta(6);
+  LOOP
+    FETCH l_cur INTO r;
+    EXIT WHEN l_cur%NOTFOUND;
+    DBMS_OUTPUT.PUT_LINE('   #' || r.booking_id || '  ' || RPAD(r.status, 14)
+                         || TO_CHAR(r.data_od, 'YYYY-MM-DD') || '  ' || r.auto);
+  END LOOP;
+  DBMS_OUTPUT.PUT_LINE('   wierszy: ' || l_cur%ROWCOUNT);
+  CLOSE l_cur;
+
+  DBMS_OUTPUT.PUT_LINE('b) zakończone wypożyczenia wg kosztu (SYS_REFCURSOR):');
+  l_rc := pkg_wypozyczenia.f_rezerwacje('COMPLETED', 'KOSZT');
+  LOOP
+    FETCH l_rc INTO l_id, l_klient, l_nr, l_od, l_do, l_status, l_koszt;
+    EXIT WHEN l_rc%NOTFOUND;
+    DBMS_OUTPUT.PUT_LINE('   #' || RPAD(l_id, 5) || RPAD(l_klient, 24)
+                         || TO_CHAR(l_koszt, 'FM9999990.00'));
+  END LOOP;
+  CLOSE l_rc;
+
+  BEGIN
+    l_rc := pkg_wypozyczenia.f_rezerwacje(NULL, 'KOLOR');
+    DBMS_OUTPUT.PUT_LINE('c) BŁĄD TESTU');
+  EXCEPTION
+    WHEN pkg_wypozyczenia.e_zly_parametr THEN
+      DBMS_OUTPUT.PUT_LINE('c) OK, oczekiwany błąd: ' || SQLERRM);
+  END;
+
+  l_html := pkg_wypozyczenia.f_historia_html(6);
+  DBMS_OUTPUT.PUT_LINE('d) HTML: ' || DBMS_LOB.GETLENGTH(l_html) || ' znaków, początek: '
+                       || DBMS_LOB.SUBSTR(l_html, 40, 1));
+END;
+/
+
+
+/* ---------------------------------------------------------------------
+   TEST 13 – progi zaufania w VARRAY (wyniki takie same jak przed zmianą)
+   Oczekiwane: klient 5 = 46 OBNIZONY 750, klient 6 = 73 STANDARD 500
+   --------------------------------------------------------------------- */
+SELECT z.zauf.customer_id AS klient, z.zauf.wynik AS wynik,
+       z.zauf.poziom AS poziom, z.zauf.kaucja AS kaucja
+  FROM (SELECT pkg_wypozyczenia.f_zaufanie_klienta(c.user_id) AS zauf
+          FROM customers c WHERE c.user_id IN (5, 6)) z
+ ORDER BY 1;
+
 -- Przywrócenie danych przykładowych
 ROLLBACK;

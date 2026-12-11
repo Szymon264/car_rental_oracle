@@ -12,11 +12,14 @@
    Funkcje (7):
      F1 f_czy_dostepne             – czy auto jest wolne w terminie (1/0)
      F2 f_oblicz_koszt             – kalkulacja kosztu -> obiekt T_KOSZT
-     F3 f_dostepne_auta            – lista wolnych aut -> kolekcja T_AUTO_DOSTEPNE_TAB
+     F3 f_dostepne_auta            – lista wolnych aut, funkcja PIPELINED -> T_AUTO_DOSTEPNE_TAB
      F4 f_czy_klient_uprawniony    – wiek >= 21 i prawo jazdy >= 1 rok (1/0)
      F5 f_suma_wplat               – suma wpłat dla rezerwacji (wg typu lub netto)
      F6 f_zaufanie_klienta         – wskaźnik zaufania 0–100 z historii -> obiekt T_ZAUFANIE
-     F7 f_kaucja_klienta           – kaucja zależna od wskaźnika zaufania
+     F7 f_kaucja_klienta           – kaucja zależna od wskaźnika zaufania (progi w VARRAY)
+     F8 f_historia_klienta         – kursor referencyjny SILNIE typowany (t_historia_cur)
+     F9 f_rezerwacje               – kursor referencyjny SŁABO typowany (SYS_REFCURSOR, dynamiczny SQL)
+     F10 f_historia_html           – odczyt kursora z F8 -> tabela HTML dla APEX
    Procedury (5):
      P1 p_utworz_rezerwacje        – UC03 (+ blokada przy zbyt niskim zaufaniu)
      P2 p_anuluj_rezerwacje        – UC04 (+ zwrot wpłaconej kaucji)
@@ -30,6 +33,7 @@
      -20003 zły kod rabatowy          -20008 błąd płatności
      -20004 klient nieuprawniony      -20009 nieprawidłowe dane szkody
      -20005 zły status rezerwacji     -20014 zbyt niski wskaźnik zaufania
+                                      -20015 nieprawidłowy parametr
 
    Wskaźnik zaufania (liczony na bieżąco z historii – nigdzie nie jest
    zapisywany, więc nie łamie 3NF i nie trzeba go synchronizować):
@@ -240,6 +244,7 @@ CREATE OR REPLACE PACKAGE pkg_wypozyczenia AS
   e_platnosc              EXCEPTION;  PRAGMA EXCEPTION_INIT(e_platnosc,             -20008);
   e_zle_dane_szkody       EXCEPTION;  PRAGMA EXCEPTION_INIT(e_zle_dane_szkody,      -20009);
   e_niskie_zaufanie       EXCEPTION;  PRAGMA EXCEPTION_INIT(e_niskie_zaufanie,      -20014);
+  e_zly_parametr          EXCEPTION;  PRAGMA EXCEPTION_INIT(e_zly_parametr,         -20015);
 
   /* ---------------- FUNKCJE ---------------- */
 
@@ -267,7 +272,7 @@ CREATE OR REPLACE PACKAGE pkg_wypozyczenia AS
     p_oddzial_id     IN branches.branch_id%TYPE DEFAULT NULL,
     p_kategoria      IN vehicle_types.category%TYPE DEFAULT NULL,
     p_kod_promocji   IN promotions.promo_code%TYPE DEFAULT NULL
-  ) RETURN t_auto_dostepne_tab;
+  ) RETURN t_auto_dostepne_tab PIPELINED;
 
   -- F4: 1 = klient spełnia wymagania (wiek i staż prawa jazdy) na dany dzień
   FUNCTION f_czy_klient_uprawniony (
@@ -333,6 +338,38 @@ CREATE OR REPLACE PACKAGE pkg_wypozyczenia AS
   PROCEDURE p_drukuj_historie_klienta (
     p_customer_id  IN customers.user_id%TYPE
   );
+
+  /* ---------------- KURSORY REFERENCYJNE ---------------- */
+
+  -- Wiersz historii wypożyczeń i kursor SILNIE typowany, który zwraca takie wiersze
+  TYPE t_historia_rec IS RECORD (
+    booking_id  bookings.booking_id%TYPE,
+    status      VARCHAR2(20),
+    data_od     DATE,
+    data_do     DATE,
+    auto        VARCHAR2(110),
+    nr_rej      vehicles.license_plate%TYPE,
+    koszt       bookings.total_cost%TYPE
+  );
+  TYPE t_historia_cur IS REF CURSOR RETURN t_historia_rec;
+
+  -- F8: historia klienta jako otwarty kursor silnie typowany (zamyka go wywołujący)
+  FUNCTION f_historia_klienta (
+    p_customer_id  IN customers.user_id%TYPE
+  ) RETURN t_historia_cur;
+
+  -- F9: rezerwacje o danym statusie (NULL = wszystkie) jako kursor SŁABO typowany
+  --     (SYS_REFCURSOR); sortowanie: DATA / KLIENT / KOSZT
+  FUNCTION f_rezerwacje (
+    p_status  IN bookings.booking_status%TYPE DEFAULT NULL,
+    p_sortuj  IN VARCHAR2 DEFAULT 'DATA'
+  ) RETURN SYS_REFCURSOR;
+
+  -- F10: historia klienta jako tabela HTML (region "Dynamic Content" w APEX);
+  --      odczytuje kursor z F8 w pętli LOOP ... FETCH ... EXIT WHEN %NOTFOUND
+  FUNCTION f_historia_html (
+    p_customer_id  IN customers.user_id%TYPE
+  ) RETURN CLOB;
 
 END pkg_wypozyczenia;
 /
@@ -545,14 +582,15 @@ CREATE OR REPLACE PACKAGE BODY pkg_wypozyczenia AS
     RETURN oblicz(stawka_auta(p_vehicle_id), p_od, p_do, l_rabat, p_data_zwrotu);
   END f_oblicz_koszt;
 
-  -- F3: kursor z parametrami + BULK COLLECT do kolekcji PL/SQL + budowa kolekcji SQL
+  -- F3: funkcja PIPELINED – kursor z parametrami, BULK COLLECT ... LIMIT w pętli LOOP,
+  --     CONTINUE dla aut zajętych, PIPE ROW zwraca wiersze na bieżąco do zapytania SQL
   FUNCTION f_dostepne_auta (
     p_od             IN DATE,
     p_do             IN DATE,
     p_oddzial_id     IN branches.branch_id%TYPE DEFAULT NULL,
     p_kategoria      IN vehicle_types.category%TYPE DEFAULT NULL,
     p_kod_promocji   IN promotions.promo_code%TYPE DEFAULT NULL
-  ) RETURN t_auto_dostepne_tab IS
+  ) RETURN t_auto_dostepne_tab PIPELINED IS
 
     CURSOR c_auta (cp_oddzial NUMBER, cp_kategoria VARCHAR2) IS
       SELECT v.vehicle_id, v.license_plate, m.make_name, vt.model_name,
@@ -568,8 +606,9 @@ CREATE OR REPLACE PACKAGE BODY pkg_wypozyczenia AS
 
     TYPE t_kandydaci IS TABLE OF c_auta%ROWTYPE;      -- kolekcja PL/SQL rekordów kursora
 
+    c_paczka     CONSTANT PLS_INTEGER := 20;          -- ile wierszy pobierać naraz
+
     l_kandydaci  t_kandydaci;
-    l_wynik      t_auto_dostepne_tab := t_auto_dostepne_tab();
     l_koszt      t_koszt;
     l_promo_id   promotions.promotion_id%TYPE;
     l_rabat      promotions.discount_percent%TYPE := 0;
@@ -581,15 +620,17 @@ CREATE OR REPLACE PACKAGE BODY pkg_wypozyczenia AS
     END IF;
 
     OPEN c_auta(p_oddzial_id, UPPER(p_kategoria));
-    FETCH c_auta BULK COLLECT INTO l_kandydaci;
-    CLOSE c_auta;
+    LOOP
+      FETCH c_auta BULK COLLECT INTO l_kandydaci LIMIT c_paczka;
+      EXIT WHEN l_kandydaci.COUNT = 0;
 
-    FOR i IN 1 .. l_kandydaci.COUNT LOOP
-      IF f_czy_dostepne(l_kandydaci(i).vehicle_id, p_od, p_do) = 1 THEN
+      FOR i IN 1 .. l_kandydaci.COUNT LOOP
+        -- auto zajęte w terminie – pomijamy i przechodzimy do następnego
+        CONTINUE WHEN f_czy_dostepne(l_kandydaci(i).vehicle_id, p_od, p_do) = 0;
+
         l_koszt := oblicz(l_kandydaci(i).daily_rate, p_od, p_do, l_rabat, NULL);
 
-        l_wynik.EXTEND;
-        l_wynik(l_wynik.LAST) := t_auto_dostepne(
+        PIPE ROW (t_auto_dostepne(
           l_kandydaci(i).vehicle_id,
           l_kandydaci(i).license_plate,
           l_kandydaci(i).make_name,
@@ -599,11 +640,20 @@ CREATE OR REPLACE PACKAGE BODY pkg_wypozyczenia AS
           l_kandydaci(i).fuel_type,
           l_kandydaci(i).branch_name,
           l_kandydaci(i).daily_rate,
-          l_koszt.suma);
-      END IF;
+          l_koszt.suma));
+      END LOOP;
     END LOOP;
+    CLOSE c_auta;
 
-    RETURN l_wynik;
+    RETURN;
+  EXCEPTION
+    WHEN NO_DATA_NEEDED THEN
+      -- zapytanie przestało pobierać wiersze (np. FETCH FIRST n ROWS) – sprzątamy
+      IF c_auta%ISOPEN THEN CLOSE c_auta; END IF;
+      RETURN;
+    WHEN OTHERS THEN
+      IF c_auta%ISOPEN THEN CLOSE c_auta; END IF;
+      RAISE;
   END f_dostepne_auta;
 
   -- F4
@@ -685,6 +735,15 @@ CREATE OR REPLACE PACKAGE BODY pkg_wypozyczenia AS
     l_wynik      NUMBER;
     l_poziom     VARCHAR2(12);
     l_mnoznik    NUMBER;
+
+    -- Poziomy zaufania jako trzy równoległe tablice VARRAY (stała, mała liczba elementów).
+    -- Poziom i-ty obowiązuje od progu l_progi(i) w górę; ostatni (próg 0) blokuje wynajem.
+    TYPE t_progi    IS VARRAY(5) OF NUMBER(3);
+    TYPE t_nazwy    IS VARRAY(5) OF VARCHAR2(12);
+    TYPE t_mnozniki IS VARRAY(5) OF NUMBER(3,1);
+    l_progi     t_progi    := t_progi(85, 60, 40, 20, 0);
+    l_nazwy     t_nazwy    := t_nazwy('WYSOKI', 'STANDARD', 'OBNIZONY', 'NISKI', 'ZABLOKOWANY');
+    l_mnozniki  t_mnozniki := t_mnozniki(0.6, 1.0, 1.5, 2.5, NULL);
   BEGIN
     SELECT COUNT(*) INTO l_ile FROM customers WHERE user_id = p_customer_id;
     IF l_ile = 0 THEN
@@ -715,12 +774,14 @@ CREATE OR REPLACE PACKAGE BODY pkg_wypozyczenia AS
     l_wynik := GREATEST(0, LEAST(100,
                  c_zaufanie_start + LEAST(l_bonus, c_zaufanie_max_bonus) - l_kary));
 
-    IF    l_wynik >= 85 THEN l_poziom := 'WYSOKI';      l_mnoznik := 0.6;
-    ELSIF l_wynik >= 60 THEN l_poziom := 'STANDARD';    l_mnoznik := 1.0;
-    ELSIF l_wynik >= 40 THEN l_poziom := 'OBNIZONY';    l_mnoznik := 1.5;
-    ELSIF l_wynik >= 20 THEN l_poziom := 'NISKI';       l_mnoznik := 2.5;
-    ELSE                     l_poziom := 'ZABLOKOWANY'; l_mnoznik := NULL;
-    END IF;
+    -- pierwszy próg (od najwyższego), który wynik osiąga
+    FOR i IN 1 .. l_progi.COUNT LOOP
+      IF l_wynik >= l_progi(i) THEN
+        l_poziom  := l_nazwy(i);
+        l_mnoznik := l_mnozniki(i);
+        EXIT;
+      END IF;
+    END LOOP;
 
     RETURN t_zaufanie(p_customer_id, l_wynik, l_poziom, l_mnoznik,
                       ROUND(c_kaucja * l_mnoznik, 2),
@@ -1164,6 +1225,146 @@ CREATE OR REPLACE PACKAGE BODY pkg_wypozyczenia AS
       p_loguj_blad('PKG_WYPOZYCZENIA.P_DRUKUJ_HISTORIE_KLIENTA', l_kod, l_msg, l_bt);
       RAISE;
   END p_drukuj_historie_klienta;
+
+
+  /* =================== KURSORY REFERENCYJNE =================== */
+
+  -- F8: OPEN ... FOR na kursorze silnie typowanym (kompilator sprawdza zgodność kolumn)
+  FUNCTION f_historia_klienta (
+    p_customer_id  IN customers.user_id%TYPE
+  ) RETURN t_historia_cur IS
+    l_cur  t_historia_cur;
+    l_ile  NUMBER;
+  BEGIN
+    SELECT COUNT(*) INTO l_ile FROM customers WHERE user_id = p_customer_id;
+    IF l_ile = 0 THEN
+      RAISE_APPLICATION_ERROR(-20006, 'Nie znaleziono klienta o ID ' || p_customer_id || '.');
+    END IF;
+
+    OPEN l_cur FOR
+      SELECT b.booking_id,
+             CASE b.booking_status
+               WHEN 'RESERVED'  THEN 'zarezerwowana'
+               WHEN 'ACTIVE'    THEN 'w trakcie'
+               WHEN 'COMPLETED' THEN 'zakończona'
+               ELSE 'anulowana'
+             END,
+             b.start_date,
+             NVL(b.actual_return_date, b.planned_end_date),
+             m.make_name || ' ' || vt.model_name,
+             v.license_plate,
+             b.total_cost
+        FROM bookings b
+        JOIN vehicles v       ON v.vehicle_id       = b.vehicle_id
+        JOIN vehicle_types vt ON vt.vehicle_type_id = v.vehicle_type_id
+        JOIN makes m          ON m.make_id          = vt.make_id
+       WHERE b.customer_id = p_customer_id
+       ORDER BY b.start_date DESC;
+
+    RETURN l_cur;
+  END f_historia_klienta;
+
+  -- F9: OPEN ... FOR z dynamicznym SQL; kolumna sortowania wybierana z białej listy,
+  --     wartości przekazywane zmiennymi wiązanymi (bez ryzyka SQL injection)
+  FUNCTION f_rezerwacje (
+    p_status  IN bookings.booking_status%TYPE DEFAULT NULL,
+    p_sortuj  IN VARCHAR2 DEFAULT 'DATA'
+  ) RETURN SYS_REFCURSOR IS
+    l_cur      SYS_REFCURSOR;
+    l_sortuj   VARCHAR2(60);
+  BEGIN
+    l_sortuj := CASE UPPER(TRIM(p_sortuj))
+                  WHEN 'DATA'   THEN 'b.start_date, b.booking_id'
+                  WHEN 'KLIENT' THEN 'u.last_name, u.first_name, b.start_date'
+                  WHEN 'KOSZT'  THEN 'NVL(b.total_cost, 0) DESC, b.booking_id'
+                END;
+
+    IF l_sortuj IS NULL THEN
+      RAISE_APPLICATION_ERROR(-20015,
+        'Nieznany sposób sortowania "' || p_sortuj || '". Dozwolone: DATA, KLIENT, KOSZT.');
+    END IF;
+
+    IF p_status IS NOT NULL
+       AND p_status NOT IN ('RESERVED', 'ACTIVE', 'COMPLETED', 'CANCELLED') THEN
+      RAISE_APPLICATION_ERROR(-20015, 'Nieznany status rezerwacji "' || p_status || '".');
+    END IF;
+
+    OPEN l_cur FOR
+         'SELECT b.booking_id, u.first_name || '' '' || u.last_name AS klient, '
+      || '       v.license_plate, b.start_date, b.planned_end_date, '
+      || '       b.booking_status, b.total_cost '
+      || '  FROM bookings b '
+      || '  JOIN users u    ON u.user_id    = b.customer_id '
+      || '  JOIN vehicles v ON v.vehicle_id = b.vehicle_id '
+      || ' WHERE (:p_status IS NULL OR b.booking_status = :p_status) '
+      || ' ORDER BY ' || l_sortuj
+      USING p_status, p_status;
+
+    RETURN l_cur;
+  END f_rezerwacje;
+
+  -- Prywatna: zabezpieczenie tekstu wstawianego do HTML.
+  -- CHR(38) to znak "&" – zapisany kodem, żeby SQL Developer nie traktował go
+  -- jako zmiennej podstawienia.
+  FUNCTION html (p_tekst IN VARCHAR2) RETURN VARCHAR2 IS
+    c_amp CONSTANT VARCHAR2(1) := CHR(38);
+  BEGIN
+    RETURN REPLACE(REPLACE(REPLACE(REPLACE(p_tekst,
+             c_amp, c_amp || 'amp;'),
+             '<',   c_amp || 'lt;'),
+             '>',   c_amp || 'gt;'),
+             '"',   c_amp || 'quot;');
+  END html;
+
+  -- F10: konsument kursora referencyjnego z F8
+  FUNCTION f_historia_html (
+    p_customer_id  IN customers.user_id%TYPE
+  ) RETURN CLOB IS
+    l_cur   t_historia_cur;
+    r       t_historia_rec;
+    l_html  CLOB;
+    l_ile   PLS_INTEGER;
+  BEGIN
+    l_cur := f_historia_klienta(p_customer_id);
+
+    l_html := '<table class="t-Report-report" style="width:100%">'
+           || '<tr><th class="t-Report-colHead">Nr</th>'
+           || '<th class="t-Report-colHead">Status</th>'
+           || '<th class="t-Report-colHead">Od</th>'
+           || '<th class="t-Report-colHead">Do</th>'
+           || '<th class="t-Report-colHead">Auto</th>'
+           || '<th class="t-Report-colHead">Nr rej.</th>'
+           || '<th class="t-Report-colHead">Koszt</th></tr>';
+
+    LOOP
+      FETCH l_cur INTO r;
+      EXIT WHEN l_cur%NOTFOUND;
+
+      l_html := l_html
+        || '<tr><td class="t-Report-cell">' || r.booking_id || '</td>'
+        || '<td class="t-Report-cell">' || html(r.status) || '</td>'
+        || '<td class="t-Report-cell">' || TO_CHAR(r.data_od, 'YYYY-MM-DD') || '</td>'
+        || '<td class="t-Report-cell">' || TO_CHAR(r.data_do, 'YYYY-MM-DD') || '</td>'
+        || '<td class="t-Report-cell">' || html(r.auto) || '</td>'
+        || '<td class="t-Report-cell">' || html(r.nr_rej) || '</td>'
+        || '<td class="t-Report-cell" style="text-align:right">'
+        || CASE WHEN r.koszt IS NULL THEN '–'
+                ELSE TO_CHAR(r.koszt, 'FM9999990.00') || ' zł' END
+        || '</td></tr>';
+    END LOOP;
+    l_ile := l_cur%ROWCOUNT;
+    CLOSE l_cur;
+
+    IF l_ile = 0 THEN
+      RETURN '<p>Brak wypożyczeń.</p>';
+    END IF;
+
+    RETURN l_html || '</table>';
+  EXCEPTION
+    WHEN OTHERS THEN
+      IF l_cur%ISOPEN THEN CLOSE l_cur; END IF;
+      RAISE;
+  END f_historia_html;
 
 END pkg_wypozyczenia;
 /

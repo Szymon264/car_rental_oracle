@@ -11,17 +11,18 @@
 
    Funkcje (5):
      F1 f_km_do_przegladu     – ile km zostało do przeglądu okresowego
-     F2 f_auta_do_przegladu   – UC12: lista aut do przeglądu -> kolekcja T_PRZEGLAD_TAB
+     F2 f_auta_do_przegladu   – UC12: lista aut do przeglądu, funkcja PIPELINED -> T_PRZEGLAD_TAB
      F3 f_raport_oddzialu     – UC13: wynik finansowy oddziału -> obiekt T_RAPORT_ODDZIALU
      F4 f_oblozenie_floty     – UC14: obłożenie aut w okresie -> kolekcja T_OBLOZENIE_TAB
      F5 f_koszt_serwisu       – suma kosztów serwisu pojazdu
-   Procedury (6):
+   Procedury (7):
      P1 p_skieruj_do_serwisu  – UC09
      P2 p_zakoncz_serwis      – UC10
      P3 p_przenies_auto       – UC11
      P4 p_dodaj_pojazd        – UC15 (DUP_VAL_ON_INDEX -> własny komunikat)
      P5 p_wycofaj_pojazd      – UC15
      P6 p_drukuj_raport_floty – zbiorczy raport (zagnieżdżone pętle kursorowe)
+     P7 p_zmien_cennik        – UC16: FORALL ... SAVE EXCEPTIONS, tablice INDEX BY, WHILE + FIRST/NEXT
 
    Kody błędów (wspólna numeracja z PKG_WYPOZYCZENIA):
      -20002 nieprawidłowe daty           -20011 serwis już otwarty / już zamknięty
@@ -149,7 +150,7 @@ CREATE OR REPLACE PACKAGE pkg_flota AS
   FUNCTION f_auta_do_przegladu (
     p_prog_km    IN NUMBER DEFAULT 1000,
     p_branch_id  IN branches.branch_id%TYPE DEFAULT NULL
-  ) RETURN t_przeglad_tab;
+  ) RETURN t_przeglad_tab PIPELINED;
 
   -- F3 (UC13): wynik finansowy oddziału w okresie [p_od, p_do] (obie daty włącznie)
   FUNCTION f_raport_oddzialu (
@@ -216,6 +217,16 @@ CREATE OR REPLACE PACKAGE pkg_flota AS
   PROCEDURE p_drukuj_raport_floty (
     p_od  IN DATE,
     p_do  IN DATE
+  );
+
+  -- P7 (UC16): zmiana cennika o p_procent (-50..+300) dla kategorii (NULL = wszystkie).
+  -- Stawki spoza widełek 50–1000 zł są odrzucane pojedynczo (FORALL ... SAVE EXCEPTIONS),
+  -- pozostałe zostają zmienione; odrzucone trafiają do ERROR_LOG.
+  PROCEDURE p_zmien_cennik (
+    p_procent    IN  NUMBER,
+    p_kategoria  IN  vehicle_types.category%TYPE DEFAULT NULL,
+    o_zmienione  OUT PLS_INTEGER,
+    o_odrzucone  OUT PLS_INTEGER
   );
 
 END pkg_flota;
@@ -311,16 +322,16 @@ CREATE OR REPLACE PACKAGE BODY pkg_flota AS
     RETURN l_interwal - (l_przebieg - l_ostatni);
   END f_km_do_przegladu;
 
-  -- F2: kursor jawny z parametrami w pętli FOR + budowa kolekcji obiektów
+  -- F2: funkcja PIPELINED – kursor jawny z parametrami w pętli FOR,
+  --     każdy pasujący wiersz od razu wysyłany do zapytania przez PIPE ROW
   FUNCTION f_auta_do_przegladu (
     p_prog_km    IN NUMBER DEFAULT 1000,
     p_branch_id  IN branches.branch_id%TYPE DEFAULT NULL
-  ) RETURN t_przeglad_tab IS
+  ) RETURN t_przeglad_tab PIPELINED IS
 
     l_typ_id    maintenance_types.maintenance_type_id%TYPE;
     l_interwal  maintenance_types.interval_km%TYPE;
     l_km_do     NUMBER;
-    l_wynik     t_przeglad_tab := t_przeglad_tab();
 
     CURSOR c_auta (cp_typ NUMBER, cp_oddzial NUMBER) IS
       SELECT v.vehicle_id, v.license_plate,
@@ -353,15 +364,17 @@ CREATE OR REPLACE PACKAGE BODY pkg_flota AS
       l_km_do := l_interwal - (r.mileage - r.km_ost);
 
       IF l_km_do <= p_prog_km THEN
-        l_wynik.EXTEND;
-        l_wynik(l_wynik.LAST) := t_przeglad(
+        PIPE ROW (t_przeglad(
           r.vehicle_id, r.license_plate, r.pojazd, r.branch_name,
           r.mileage, r.km_ost, r.data_ost, l_interwal, l_km_do,
-          CASE WHEN l_km_do <= 0 THEN 'PRZETERMINOWANY' ELSE 'WKROTCE' END);
+          CASE WHEN l_km_do <= 0 THEN 'PRZETERMINOWANY' ELSE 'WKROTCE' END));
       END IF;
     END LOOP;
 
-    RETURN l_wynik;
+    RETURN;
+  EXCEPTION
+    WHEN NO_DATA_NEEDED THEN
+      RETURN;   -- zapytanie pobrało już tyle wierszy, ile potrzebowało
   END f_auta_do_przegladu;
 
   -- F3: agregaty SQL zebrane w jeden obiekt
@@ -833,6 +846,100 @@ CREATE OR REPLACE PACKAGE BODY pkg_flota AS
       p_loguj_blad('PKG_FLOTA.P_DRUKUJ_RAPORT_FLOTY', l_kod, l_msg, l_bt);
       RAISE;
   END p_drukuj_raport_floty;
+
+  -- P7: BULK COLLECT do tablic asocjacyjnych + FORALL ... SAVE EXCEPTIONS
+  PROCEDURE p_zmien_cennik (
+    p_procent    IN  NUMBER,
+    p_kategoria  IN  vehicle_types.category%TYPE DEFAULT NULL,
+    o_zmienione  OUT PLS_INTEGER,
+    o_odrzucone  OUT PLS_INTEGER
+  ) IS
+    -- tablice asocjacyjne (INDEX BY) – wypełniane przez BULK COLLECT
+    TYPE t_id_tab     IS TABLE OF vehicle_types.vehicle_type_id%TYPE INDEX BY PLS_INTEGER;
+    TYPE t_stawka_tab IS TABLE OF vehicle_types.daily_rate%TYPE      INDEX BY PLS_INTEGER;
+    TYPE t_nazwa_tab  IS TABLE OF VARCHAR2(110)                      INDEX BY PLS_INTEGER;
+    TYPE t_liczby_tab IS TABLE OF PLS_INTEGER                        INDEX BY PLS_INTEGER;
+
+    l_id        t_id_tab;
+    l_stara     t_stawka_tab;
+    l_nowa      t_stawka_tab;
+    l_nazwa     t_nazwa_tab;
+    l_bl_idx    t_liczby_tab;     -- kopia SQL%BULK_EXCEPTIONS: który wiersz
+    l_bl_kod    t_liczby_tab;     --                             jaki błąd
+
+    e_bledy_masowe  EXCEPTION;
+    PRAGMA EXCEPTION_INIT(e_bledy_masowe, -24381);   -- "error(s) in array DML"
+
+    l_i    PLS_INTEGER;
+    l_kod  NUMBER;
+    l_msg  VARCHAR2(4000);
+    l_bt   VARCHAR2(4000);
+  BEGIN
+    SAVEPOINT sp_cennik;
+    o_zmienione := 0;
+    o_odrzucone := 0;
+
+    IF p_procent IS NULL OR p_procent = 0 OR p_procent NOT BETWEEN -50 AND 300 THEN
+      RAISE_APPLICATION_ERROR(-20012,
+        'Zmiana cennika musi wynosić od -50% do +300% i być różna od zera.');
+    END IF;
+
+    IF p_kategoria IS NOT NULL AND UPPER(p_kategoria) NOT IN ('CAR', 'TRUCK') THEN
+      RAISE_APPLICATION_ERROR(-20012, 'Nieznana kategoria pojazdu: ' || p_kategoria || '.');
+    END IF;
+
+    SELECT vt.vehicle_type_id, vt.daily_rate,
+           ROUND(vt.daily_rate * (1 + p_procent / 100), 2),
+           m.make_name || ' ' || vt.model_name
+      BULK COLLECT INTO l_id, l_stara, l_nowa, l_nazwa
+      FROM vehicle_types vt
+      JOIN makes m ON m.make_id = vt.make_id
+     WHERE (p_kategoria IS NULL OR vt.category = UPPER(p_kategoria))
+     ORDER BY vt.vehicle_type_id
+       FOR UPDATE OF vt.daily_rate;
+
+    IF l_id.COUNT = 0 THEN
+      RAISE_APPLICATION_ERROR(-20006, 'Brak typów pojazdów w podanej kategorii.');
+    END IF;
+
+    BEGIN
+      -- jedno przełączenie kontekstu SQL dla wszystkich wierszy;
+      -- SAVE EXCEPTIONS: błędny wiersz nie przerywa pozostałych
+      FORALL i IN 1 .. l_id.COUNT SAVE EXCEPTIONS
+        UPDATE vehicle_types
+           SET daily_rate = l_nowa(i)
+         WHERE vehicle_type_id = l_id(i);
+
+      o_zmienione := SQL%ROWCOUNT;
+    EXCEPTION
+      WHEN e_bledy_masowe THEN
+        -- najpierw kopiujemy SQL%BULK_EXCEPTIONS (kolejne polecenia SQL by je nadpisały)
+        FOR j IN 1 .. SQL%BULK_EXCEPTIONS.COUNT LOOP
+          l_bl_idx(j) := SQL%BULK_EXCEPTIONS(j).ERROR_INDEX;
+          l_bl_kod(j) := SQL%BULK_EXCEPTIONS(j).ERROR_CODE;
+        END LOOP;
+
+        o_odrzucone := l_bl_idx.COUNT;
+        o_zmienione := l_id.COUNT - o_odrzucone;
+
+        -- przejście po tablicy asocjacyjnej pętlą WHILE z FIRST / NEXT
+        l_i := l_bl_idx.FIRST;
+        WHILE l_i IS NOT NULL LOOP
+          p_loguj_blad('PKG_FLOTA.P_ZMIEN_CENNIK', -l_bl_kod(l_i),
+            l_nazwa(l_bl_idx(l_i)) || ' (typ ID ' || l_id(l_bl_idx(l_i)) || '): stawka '
+            || l_stara(l_bl_idx(l_i)) || ' -> ' || l_nowa(l_bl_idx(l_i))
+            || ' zł odrzucona, poza widełkami 50–1000 zł. ' || SQLERRM(-l_bl_kod(l_i)));
+          l_i := l_bl_idx.NEXT(l_i);
+        END LOOP;
+    END;
+
+  EXCEPTION
+    WHEN OTHERS THEN
+      l_kod := SQLCODE; l_msg := SQLERRM; l_bt := DBMS_UTILITY.FORMAT_ERROR_BACKTRACE;
+      ROLLBACK TO sp_cennik;
+      p_loguj_blad('PKG_FLOTA.P_ZMIEN_CENNIK', l_kod, l_msg, l_bt);
+      RAISE;
+  END p_zmien_cennik;
 
 END pkg_flota;
 /

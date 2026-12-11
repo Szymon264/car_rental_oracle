@@ -1,0 +1,263 @@
+# Budowa aplikacji APEX – instrukcja i stan prac
+
+Aplikacja: **Wypożyczalnia samochodów**, ID **173508**, workspace `wypozyczalnia`
+na apex.oracle.com (APEX 26.2).
+
+## Stan prac
+
+| Element | Stan |
+|---|---|
+| Skrypty 01–08, 10 w SQL Workshop | gotowe |
+| Logowanie z bazy (`pkg_klienci.f_zaloguj`), role, obsługa błędów | gotowe |
+| Strona 1 – Home | gotowa |
+| Strona 2 – Dashboard (kierownik) | gotowa |
+| Strona 3 – Rezerwacja | gotowa (+ region „Historia wypożyczeń”, patrz niżej) |
+| Strona 4 – Wydania i zwroty (pracownik) | do zrobienia |
+| Kolejne strony: Moje konto, Flota i serwis, Klienci, Cennik, Raporty | plan |
+
+**Zasada bezpieczeństwa:** po każdej skończonej stronie zrób eksport aplikacji
+(App Builder → aplikacja → **Export / Import → Export** → plik `f173508.sql`)
+i dodaj go do repozytorium w folderze `apex/`. Aplikacja istnieje tylko na
+serwerze apex.oracle.com – eksport to jedyna kopia zapasowa.
+
+## Zasady przy wgrywaniu skryptów (SQL Workshop → SQL Scripts → Upload)
+
+- **File Character Set: Unicode UTF-8** (inaczej psują się polskie znaki).
+- Kolejność: 01 → 02 → 04 → 06 → 08 → 10. Skryptów testowych (03, 05, 07, 09) nie wgrywamy.
+- Po uruchomieniu licznik **With Errors** musi wynosić 0.
+- Kontrola w SQL Commands: `SELECT object_type, object_name FROM user_objects WHERE status <> 'VALID';` → brak wierszy.
+- W skryptach nie wolno pisać komentarza za średnikiem w tej samej linii (APEX skleja wtedy instrukcje).
+
+### Aktualizacja z grudnia 2026 (uwagi prowadzącego)
+
+Na istniejącej bazie (bez kasowania danych) uruchom kolejno:
+**11 → 02 → 04 → 08**. Skrypt 11 zmienia tylko ograniczenie widełek cennika
+(50–1000 zł); 02, 04, 08 podmieniają pakiety. Potem kontrola `status <> 'VALID'`.
+
+## Ustawienia aplikacji (gotowe)
+
+- **Authentication Scheme** „logowanie z bazy”: Custom, funkcja `pkg_klienci.f_zaloguj`,
+  Post-Authentication `po_zalogowaniu`:
+  ```sql
+  PROCEDURE po_zalogowaniu IS
+  BEGIN
+    :G_USER_ID := pkg_klienci.f_id_uzytkownika(:APP_USER);
+    :G_ROLA    := pkg_klienci.f_rola(:APP_USER);
+  END;
+  ```
+- **Application Items:** `G_USER_ID`, `G_ROLA`.
+- **Authorization Schemes** (PL/SQL Function Returning Boolean, *Once per page view*):
+  `Klient` → `RETURN :G_ROLA = 'CUSTOMER';`,
+  `Pracownik` → `RETURN :G_ROLA IN ('CLERK','MANAGER','ADMIN');`,
+  `Kierownik` → `RETURN :G_ROLA IN ('MANAGER','ADMIN');`,
+  `Administrator` → `RETURN :G_ROLA = 'ADMIN';`
+- **Error Handling Function:** `f_apex_obsluga_bledow`.
+- Konta testowe (hasło `Haslo123!`): tomasz.wojcik@wypozyczalnia.pl (ADMIN),
+  anna.kowalska@wypozyczalnia.pl (MANAGER), piotr.nowak@wypozyczalnia.pl (CLERK),
+  michal.kaminski@gmail.com (klient).
+
+## Strona 2 – Dashboard (gotowa)
+
+Autoryzacja: `Kierownik`. Regiony:
+- **Stan floty** – Classic Report, szablon *Badge List*, źródło `pkg_analityka.f_statystyki_dashboard()`.
+- **Przychód** – Chart *Bar*: `SELECT etykieta, przychod FROM TABLE(pkg_analityka.f_przychod_miesieczny(ADD_MONTHS(TRUNC(SYSDATE,'MM'),-11), SYSDATE))`.
+- **Rozkład** – Chart *Pie*: `SELECT etykieta, wartosc FROM TABLE(pkg_analityka.f_rozklad(:P2_WYMIAR))`;
+  pole `P2_WYMIAR` (Select List) + dynamiczna akcja *Change → Refresh* regionu.
+- **Najpopularniejsze modele** – Classic Report z `pkg_analityka.f_ranking_modeli`.
+
+## Strona 3 – Rezerwacja (gotowa)
+
+Autoryzacja: *Must Not Be Public User*. Pola: `P3_KLIENT` (tylko pracownik),
+`P3_OD`, `P3_DO`, `P3_ODDZIAL`, `P3_KATEGORIA`, `P3_KOD`, ukryte `P3_VEHICLE_ID`.
+Regiony: kryteria, „Twoja kaucja” (`f_zaufanie_klienta`), „Dostępne auta”
+(`TABLE(pkg_wypozyczenia.f_dostepne_auta(...))` – funkcja PIPELINED) z linkiem
+`javascript:apex.page.submit({request:'REZERWUJ', set:{'P3_VEHICLE_ID':'#VEHICLE_ID#'}, showWait:true});`.
+Walidacja dat, proces `Utwórz rezerwację` (request `REZERWUJ`) wywołujący
+`pkg_wypozyczenia.p_utworz_rezerwacje`.
+
+### Nowy region: Historia wypożyczeń (kursor referencyjny)
+
+1. Prawy klik **Body** → Create Region. **Name/Title:** `Historia wypożyczeń`,
+   **Type:** `Dynamic Content`.
+2. **Source → PL/SQL Function Body returning a CLOB:**
+   ```sql
+   RETURN pkg_wypozyczenia.f_historia_html(NVL(:P3_KLIENT, :G_USER_ID));
+   ```
+3. **Server-side Condition → Expression (PL/SQL):**
+   `:G_ROLA = 'CUSTOMER' OR :P3_KLIENT IS NOT NULL`
+4. Jeśli APEX pyta o **Items to Submit**: `P3_KLIENT`.
+
+Funkcja `f_historia_html` odczytuje w pętli kursor silnie typowany zwrócony
+przez `f_historia_klienta` i składa tabelę HTML.
+
+## Strona 4 – Wydania i zwroty (do zrobienia)
+
+**Create Page → Blank Page**, numer `4`, nazwa `Wydania i zwroty`, pozycja w menu.
+Autoryzacja strony: `Pracownik`.
+
+### Region „Rezerwacja” (Static Content)
+
+`P4_BOOKING_ID` – Select List, Label `Rezerwacja`, LOV SQL:
+```sql
+SELECT '#' || b.booking_id || ' – ' || u.last_name || ' ' || u.first_name
+       || ' – ' || v.license_plate || ' ('
+       || CASE b.booking_status WHEN 'RESERVED' THEN 'do wydania' ELSE 'do zwrotu' END
+       || ', ' || TO_CHAR(b.start_date, 'YYYY-MM-DD')
+       || ' → ' || TO_CHAR(b.planned_end_date, 'YYYY-MM-DD') || ')' AS d,
+       b.booking_id AS r
+  FROM bookings b
+  JOIN users u    ON u.user_id    = b.customer_id
+  JOIN vehicles v ON v.vehicle_id = b.vehicle_id
+ WHERE b.booking_status IN ('RESERVED', 'ACTIVE')
+ ORDER BY b.booking_status DESC, b.start_date
+```
+Display Null Value: On (`- wybierz rezerwację -`), Display Extra Values: On,
+**Page Action on Selection: Submit Page**.
+
+### Region „Płatność” (Static Content, warunek: *Item is NOT NULL* `P4_BOOKING_ID`)
+
+- `P4_METODA` – Select List, Static Values: `Karta`/`CARD`, `Gotówka`/`CASH`, `Przelew`/`TRANSFER`; Display Null Value: Off.
+- `P4_KARTA` – Select List, Start New Row: Off, LOV SQL:
+  ```sql
+  SELECT card_type || ' ****' || card_last4
+         || ' (ważna do ' || TO_CHAR(expiry_date, 'MM/YYYY') || ')' AS d,
+         payment_details_id AS r
+    FROM payment_details
+   WHERE customer_id = (SELECT customer_id FROM bookings WHERE booking_id = :P4_BOOKING_ID)
+     AND expiry_date >= TRUNC(SYSDATE)
+   ORDER BY expiry_date DESC
+  ```
+- Dynamiczna akcja `Pokaż kartę` na `P4_METODA`: Event *Change*, Client-side Condition
+  *Item = Value* `CARD`; True → *Show* `P4_KARTA`; False → *Hide* `P4_KARTA`;
+  w obu *Fire on Initialization: On*.
+
+### Region „Wydanie auta” (Classic Report, Badge List, bez paginacji)
+
+```sql
+SELECT z.zauf.wynik || '/100 (' || z.zauf.poziom || ')'   AS "Zaufanie klienta",
+       NVL(TO_CHAR(z.zauf.kaucja) || ' zł', 'zablokowany') AS "Kaucja",
+       NVL(TO_CHAR(z.zauf.kaucja - pkg_wypozyczenia.f_suma_wplat(b.booking_id, 'DEPOSIT')) || ' zł', '-')
+                                                           AS "Do pobrania teraz"
+  FROM bookings b
+ CROSS JOIN LATERAL (SELECT pkg_wypozyczenia.f_zaufanie_klienta(b.customer_id) AS zauf FROM dual) z
+ WHERE b.booking_id = :P4_BOOKING_ID
+```
+Page Items to Submit: `P4_BOOKING_ID`. Warunek *Rows returned*:
+`SELECT 1 FROM bookings WHERE booking_id = :P4_BOOKING_ID AND booking_status = 'RESERVED'`.
+Przycisk `WYDAJ` („Wydaj auto”, Submit Page, Hot).
+
+### Region „Zwrot auta” (Static Content)
+
+Warunek *Rows returned*:
+`SELECT 1 FROM bookings WHERE booking_id = :P4_BOOKING_ID AND booking_status = 'ACTIVE'`.
+
+| Pole | Typ | Ustawienia |
+|---|---|---|
+| `P4_PRZEBIEG` | Number Field | Label `Przebieg przy zwrocie (km)`; Default SQL: `SELECT start_mileage FROM bookings WHERE booking_id = :P4_BOOKING_ID` |
+| `P4_DATA_ZWROTU` | Date Picker | Format `YYYY-MM-DD`; Default Expression: `TO_CHAR(SYSDATE, 'YYYY-MM-DD')`; Start New Row: Off |
+| `P4_SZKODA_OPIS` | Text Field | Label `Opis szkody` |
+| `P4_SZKODA_STOPIEN` | Select List | `Lekka`/`LOW`, `Średnia`/`MEDIUM`, `Poważna`/`HIGH`; Start New Row: Off |
+| `P4_SZKODA_KOSZT` | Number Field | Label `Koszt naprawy`; Start New Row: Off |
+| `P4_SZKODA_WINA` | Switch | On `Y` / Off `N`; Label `Z winy klienta`; Start New Row: Off |
+
+Przyciski (Submit Page): `DODAJ_SZKODE` („Dodaj szkodę”), `PRZYJMIJ_ZWROT` („Przyjmij zwrot”, Hot).
+
+### Region „Zgłoszone szkody” (Classic Report, ten sam warunek co „Zwrot auta”)
+
+```sql
+SELECT c001 AS "Opis", c002 AS "Stopień", n001 AS "Koszt naprawy",
+       CASE c003 WHEN 'Y' THEN 'tak' ELSE 'nie' END AS "Z winy klienta"
+  FROM apex_collections
+ WHERE collection_name = 'SZKODY'
+ ORDER BY seq_id
+```
+No Data Found: `Brak szkód – auto oddane bez uszkodzeń.`
+
+### Region „Transakcje rezerwacji” (Classic Report, warunek *Item is NOT NULL* `P4_BOOKING_ID`)
+
+```sql
+SELECT transaction_date AS "Data", transaction_type AS "Typ",
+       amount AS "Kwota", payment_method AS "Metoda"
+  FROM transactions
+ WHERE booking_id = :P4_BOOKING_ID
+ ORDER BY transaction_id
+```
+
+### Procesy
+
+**Pre-Rendering → Before Header:** `Przygotuj kolekcję szkód`
+```sql
+IF NOT apex_collection.collection_exists('SZKODY') THEN
+  apex_collection.create_collection('SZKODY');
+END IF;
+```
+
+**Processing** (Execute Code), w tej kolejności:
+
+a) `Wyczyść szkody przy zmianie rezerwacji` – warunek *Request = Value* `P4_BOOKING_ID`:
+```sql
+apex_collection.create_or_truncate_collection('SZKODY');
+```
+
+b) `Wydaj auto` – *When Button Pressed* `WYDAJ`:
+```sql
+pkg_wypozyczenia.p_wydaj_auto(
+  p_booking_id  => :P4_BOOKING_ID,
+  p_employee_id => :G_USER_ID,
+  p_metoda      => :P4_METODA,
+  p_karta_id    => CASE WHEN :P4_METODA = 'CARD' THEN :P4_KARTA END);
+apex_application.g_print_success_message := 'Auto wydane, kaucja pobrana.';
+```
+
+c) `Dodaj szkodę` – *When Button Pressed* `DODAJ_SZKODE`:
+```sql
+IF :P4_SZKODA_OPIS IS NULL OR :P4_SZKODA_STOPIEN IS NULL THEN
+  raise_application_error(-20009, 'Podaj opis i stopień szkody.');
+END IF;
+
+apex_collection.add_member(
+  p_collection_name => 'SZKODY',
+  p_c001 => :P4_SZKODA_OPIS,
+  p_c002 => :P4_SZKODA_STOPIEN,
+  p_n001 => NVL(TO_NUMBER(:P4_SZKODA_KOSZT), 0),
+  p_c003 => NVL(:P4_SZKODA_WINA, 'N'));
+
+:P4_SZKODA_OPIS  := NULL;
+:P4_SZKODA_KOSZT := NULL;
+```
+
+d) `Przyjmij zwrot` – *When Button Pressed* `PRZYJMIJ_ZWROT`:
+```sql
+DECLARE
+  l_szkody  t_szkoda_tab;
+  l_koszt   t_koszt;
+BEGIN
+  -- kolekcja APEX -> kolekcja obiektów T_SZKODA (parametr procedury pakietu)
+  SELECT t_szkoda(c001, c002, n001, c003)
+    BULK COLLECT INTO l_szkody
+    FROM apex_collections
+   WHERE collection_name = 'SZKODY'
+   ORDER BY seq_id;
+
+  pkg_wypozyczenia.p_przyjmij_zwrot(
+    p_booking_id       => :P4_BOOKING_ID,
+    p_przebieg_koncowy => :P4_PRZEBIEG,
+    p_metoda           => :P4_METODA,
+    p_karta_id         => CASE WHEN :P4_METODA = 'CARD' THEN :P4_KARTA END,
+    p_szkody           => l_szkody,
+    p_data_zwrotu      => TO_DATE(:P4_DATA_ZWROTU, 'YYYY-MM-DD'),
+    o_koszt            => l_koszt);
+
+  apex_collection.truncate_collection('SZKODY');
+  apex_application.g_print_success_message := 'Zwrot przyjęty. ' || l_koszt.opis();
+END;
+```
+
+### Test strony 4
+
+Jako Anna (MANAGER):
+1. Rezerwacja **#102** (Lewandowska) → „Wydanie auta”: kaucja **500 zł**. Karta MASTERCARD ****1934 → **Wydaj auto** → w transakcjach `DEPOSIT 500`.
+2. Ponownie #102 (teraz „do zwrotu”) → przebieg +300 km → szkoda „Rysa na zderzaku”, Lekka, 200, z winy klienta → **Dodaj szkodę** → **Przyjmij zwrot**.
+3. Oczekiwane transakcje: `PAYMENT 477` (3 dni × 159), `REFUND 300` (kaucja 500 − kara 200).
+4. Na stronie Rezerwacja wskaźnik Agnieszki spada z 73 do **63/100** (−10 za lekką szkodę z jej winy), kaucja nadal 500 zł.
+5. Błędy: rezerwacja #8 (termin minął) → „Termin rezerwacji minął”; płatność kartą bez wybranej karty → komunikat o karcie.

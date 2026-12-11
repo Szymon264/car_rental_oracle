@@ -161,3 +161,18 @@ BEGIN
   pkg_analityka.p_wykryj_anomalie(60, l_ile);
 END;
 /
+
+
+/* ---------------------------------------------------------------------
+   TEST 10 – F6 f_przychod_oddzialow: tablica asocjacyjna INDEX BY VARCHAR2
+   Oczekiwane (alfabetycznie wg klucza):
+     lipiec–grudzień 2026: Kraków Lotnisko 4466.40, Rzeszów Centrum 636.00,
+                           Warszawa Mokotów 777.00
+     sierpień 2026, bez zerowych: Kraków Lotnisko 596.00, Warszawa Mokotów 777.00
+                                  (Rzeszów usunięty metodą DELETE)
+   --------------------------------------------------------------------- */
+SELECT etykieta AS oddzial, wartosc AS przychod
+  FROM TABLE(pkg_analityka.f_przychod_oddzialow(DATE '2026-07-01', DATE '2026-12-31'));
+
+SELECT etykieta AS oddzial, wartosc AS przychod
+  FROM TABLE(pkg_analityka.f_przychod_oddzialow(DATE '2026-08-01', DATE '2026-08-31', 'Y'));

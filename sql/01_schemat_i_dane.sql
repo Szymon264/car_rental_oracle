@@ -122,7 +122,7 @@ CREATE TABLE vehicle_types (
   CONSTRAINT uq_vtype UNIQUE (make_id, model_name, production_year),
   CONSTRAINT ck_vtype_category CHECK (category IN ('CAR','TRUCK')),
   CONSTRAINT ck_vtype_year CHECK (production_year BETWEEN 1990 AND 2100),
-  CONSTRAINT ck_vtype_rate CHECK (daily_rate > 0),
+  CONSTRAINT ck_vtype_rate CHECK (daily_rate BETWEEN 50 AND 1000),   -- widełki cennika
   CONSTRAINT ck_vtype_seats CHECK (seating_capacity BETWEEN 1 AND 50),
   CONSTRAINT ck_vtype_fuel CHECK (fuel_type IN ('PETROL','DIESEL','ELECTRIC','HYBRID','LPG')),
   CONSTRAINT ck_vtype_trans CHECK (transmission IN ('MANUAL','AUTOMATIC')),

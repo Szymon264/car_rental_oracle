@@ -286,5 +286,47 @@ SELECT log_id, TO_CHAR(log_date, 'HH24:MI:SS') AS czas, source_name, error_code,
  FETCH FIRST 15 ROWS ONLY;
 
 
+/* ---------------------------------------------------------------------
+   TEST 12 – P7 p_zmien_cennik: BULK COLLECT + FORALL ... SAVE EXCEPTIONS
+   Wymaga ograniczenia widełek 50–1000 zł (nowe 01 albo 11_migracja_widelki_cennika.sql).
+   Oczekiwane:
+     a) +10% dla osobowych:   zmienione 6, odrzucone 0 (Corolla 159.00 -> 174.90)
+     b) +250% dla wszystkich: zmienione 7, odrzucone 1 – Tesla Model 3
+        (328.90 -> 1151.15 zł, poza widełkami); pozostałe zmienione mimo błędu
+     c) -60%:                 błąd -20012 (poza zakresem -50..+300)
+   --------------------------------------------------------------------- */
+DECLARE
+  l_zm   PLS_INTEGER;
+  l_odr  PLS_INTEGER;
+  l_st   NUMBER;
+BEGIN
+  DBMS_OUTPUT.PUT_LINE('=== TEST 12: zmiana cennika (FORALL ... SAVE EXCEPTIONS) ===');
+
+  pkg_flota.p_zmien_cennik(10, 'CAR', l_zm, l_odr);
+  SELECT daily_rate INTO l_st FROM vehicle_types WHERE vehicle_type_id = 1;
+  DBMS_OUTPUT.PUT_LINE('a) zmienione: ' || l_zm || ', odrzucone: ' || l_odr
+                       || ', Corolla: ' || TO_CHAR(l_st, 'FM9990.00'));
+
+  pkg_flota.p_zmien_cennik(250, NULL, l_zm, l_odr);
+  DBMS_OUTPUT.PUT_LINE('b) zmienione: ' || l_zm || ', odrzucone: ' || l_odr);
+  FOR r IN (SELECT error_message FROM error_log
+             WHERE source_name = 'PKG_FLOTA.P_ZMIEN_CENNIK'
+             ORDER BY log_id DESC FETCH FIRST 1 ROWS ONLY)
+  LOOP
+    DBMS_OUTPUT.PUT_LINE('   w dzienniku: ' || r.error_message);
+  END LOOP;
+
+  BEGIN
+    pkg_flota.p_zmien_cennik(-60, NULL, l_zm, l_odr);
+    DBMS_OUTPUT.PUT_LINE('c) BŁĄD TESTU');
+  EXCEPTION
+    WHEN pkg_flota.e_zle_dane THEN
+      DBMS_OUTPUT.PUT_LINE('c) OK, oczekiwany błąd: ' || SQLERRM);
+  END;
+END;
+/
+
+SELECT vehicle_type_id, daily_rate FROM vehicle_types ORDER BY 1;
+
 -- Przywrócenie danych przykładowych
 ROLLBACK;

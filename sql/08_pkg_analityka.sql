@@ -8,13 +8,15 @@
      3. Specyfikacja pakietu
      4. Ciało pakietu
 
-   Funkcje (5) – wszystkie zwracają typy SQL, więc w APEX wystarczy
+   Funkcje (6) – wszystkie zwracają typy SQL, więc w APEX wystarczy
    SELECT * FROM TABLE(pkg_analityka.f_...(...)) jako źródło wykresu/raportu:
      F1 f_ranking_modeli         – RANK() + RATIO_TO_REPORT()   -> T_RANKING_MODELU_TAB
      F2 f_top_klienci            – DENSE_RANK() + poziom z PKG_KLIENCI -> T_TOP_KLIENT_TAB
      F3 f_przychod_miesieczny    – LAG() + suma narastająca, miesiące bez ruchu też -> T_PRZYCHOD_MIESIACA_TAB
      F4 f_statystyki_dashboard   – kafelki KPI -> obiekt T_STATYSTYKI
      F5 f_rozklad                – dynamiczny SQL + zmienna kursorowa (SYS_REFCURSOR) -> T_PUNKT_TAB
+     F6 f_przychod_oddzialow     – PIPELINED; tablica asocjacyjna INDEX BY VARCHAR2, WHILE + FIRST/NEXT,
+                                   EXISTS, DELETE -> T_PUNKT_TAB
    Procedury (4):
      P1 p_raport_miesieczny      – raport zarządczy za miesiąc (DBMS_OUTPUT)
      P2 p_porownaj_oddzialy      – ranking oddziałów (korzysta z PKG_FLOTA)
@@ -172,6 +174,14 @@ CREATE OR REPLACE PACKAGE pkg_analityka AS
     p_od      IN DATE DEFAULT NULL,
     p_do      IN DATE DEFAULT NULL
   ) RETURN t_punkt_tab;
+
+  -- F6: przychód wg oddziałów (PIPELINED); sumy liczone w tablicy asocjacyjnej
+  --     indeksowanej nazwą oddziału, p_pomin_zerowe = 'Y' usuwa oddziały bez przychodu
+  FUNCTION f_przychod_oddzialow (
+    p_od            IN DATE,
+    p_do            IN DATE,
+    p_pomin_zerowe  IN VARCHAR2 DEFAULT 'N'
+  ) RETURN t_punkt_tab PIPELINED;
 
   /* ---------------- PROCEDURY ---------------- */
 
@@ -490,6 +500,68 @@ CREATE OR REPLACE PACKAGE BODY pkg_analityka AS
       IF l_kursor%ISOPEN THEN CLOSE l_kursor; END IF;
       RAISE;
   END f_rozklad;
+
+  -- F6: tablica asocjacyjna INDEX BY VARCHAR2 + metody EXISTS / DELETE / COUNT / FIRST / NEXT,
+  --     pętla WHILE po kluczach, wynik zwracany przez PIPE ROW
+  FUNCTION f_przychod_oddzialow (
+    p_od            IN DATE,
+    p_do            IN DATE,
+    p_pomin_zerowe  IN VARCHAR2 DEFAULT 'N'
+  ) RETURN t_punkt_tab PIPELINED IS
+    TYPE t_sumy IS TABLE OF NUMBER INDEX BY VARCHAR2(240);
+
+    l_sumy     t_sumy;
+    l_klucz    VARCHAR2(240);
+    l_nastepny VARCHAR2(240);
+  BEGIN
+    sprawdz_okres(p_od, p_do);
+
+    -- 1) każdy oddział startuje od zera (także te bez żadnej transakcji)
+    FOR r IN (SELECT branch_name FROM branches) LOOP
+      l_sumy(r.branch_name) := 0;
+    END LOOP;
+
+    -- 2) dopisywanie kwot do sum pod kluczem = nazwa oddziału
+    FOR r IN (SELECT br.branch_name, t.amount
+                FROM transactions t
+                JOIN bookings b   ON b.booking_id  = t.booking_id
+                JOIN vehicles v   ON v.vehicle_id  = b.vehicle_id
+                JOIN branches br  ON br.branch_id  = v.branch_id
+               WHERE t.transaction_type IN ('PAYMENT', 'DAMAGE_FEE')
+                 AND TRUNC(t.transaction_date) BETWEEN TRUNC(p_od) AND TRUNC(p_do))
+    LOOP
+      IF l_sumy.EXISTS(r.branch_name) THEN
+        l_sumy(r.branch_name) := l_sumy(r.branch_name) + r.amount;
+      ELSE
+        l_sumy(r.branch_name) := r.amount;
+      END IF;
+    END LOOP;
+
+    -- 3) opcjonalnie usuwamy oddziały z zerowym przychodem
+    --    (następny klucz pobieramy PRZED usunięciem bieżącego)
+    IF UPPER(p_pomin_zerowe) = 'Y' THEN
+      l_klucz := l_sumy.FIRST;
+      WHILE l_klucz IS NOT NULL LOOP
+        l_nastepny := l_sumy.NEXT(l_klucz);
+        IF l_sumy(l_klucz) = 0 THEN
+          l_sumy.DELETE(l_klucz);
+        END IF;
+        l_klucz := l_nastepny;
+      END LOOP;
+    END IF;
+
+    -- 4) zwrot wyników w kolejności kluczy (alfabetycznie wg nazwy oddziału)
+    l_klucz := l_sumy.FIRST;
+    WHILE l_klucz IS NOT NULL LOOP
+      PIPE ROW (t_punkt(l_klucz, l_sumy(l_klucz)));
+      l_klucz := l_sumy.NEXT(l_klucz);
+    END LOOP;
+
+    RETURN;
+  EXCEPTION
+    WHEN NO_DATA_NEEDED THEN
+      RETURN;
+  END f_przychod_oddzialow;
 
 
   /* =================== PROCEDURY PUBLICZNE =================== */
