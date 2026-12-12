@@ -615,9 +615,9 @@ END f_dokument_html;
 
 /* ---------------------------------------------------------------------
    7. Ponowna kompilacja obiektów unieważnionych przez ALTER TABLE BRANCHES
-      (pakiety korzystające z tabeli BRANCHES). Kompiluje tylko INVALID.
+      (pakiety korzystające z tabeli BRANCHES).
    --------------------------------------------------------------------- */
-BEGIN
-  DBMS_UTILITY.COMPILE_SCHEMA(schema => USER, compile_all => FALSE);
-END;
-/
+ALTER PACKAGE pkg_wypozyczenia COMPILE;
+ALTER PACKAGE pkg_flota COMPILE;
+ALTER PACKAGE pkg_analityka COMPILE;
+ALTER PACKAGE pkg_klienci COMPILE;
