@@ -20,6 +20,7 @@ w Oracle (3NF), cztery pakiety PL/SQL oraz webowy interfejs w Oracle APEX.
 | `sql/11_migracja_widelki_cennika.sql` | migracja istniejącej bazy: widełki cennika 50–1000 zł |
 | `sql/12_apex_pomocnicze.sql` | funkcje dla APEX: DBMS_OUTPUT → HTML, kursor referencyjny → HTML |
 | `sql/13_ulepszenia_ui.sql` | mapa oddziałów, harmonogram floty, dokumenty do druku, pigułki statusów |
+| `sql/14_rozszerzenie_danych.sql` | 2 nowe oddziały (Wrocław, Poznań), 28 aut, 4 pracowników, 15 klientów, historia VI–XII 2026 |
 
 Każdy skrypt można uruchamiać ponownie – sam usuwa poprzednią wersję obiektów.
 
