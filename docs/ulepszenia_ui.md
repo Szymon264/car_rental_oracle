@@ -140,7 +140,24 @@ w Theme Roller nazywa się inaczej, wygląd i tak będzie spójny.
 .t-BadgeList--circular .t-BadgeList-item:nth-child(5n+5) .t-BadgeList-value { border-color: #F2A93B !important; }
 .t-BadgeList-label { font-weight: 600; color: #52606D; text-transform: uppercase; font-size: 11px; letter-spacing: .4px; }
 
+/* ===== Kafelki KPI – wersja odporna na różne nazwy klas (APEX 26) ===== */
+[class*="BadgeList--circular"] [class*="BadgeList-value"] {
+  border: 4px solid #F2A93B !important; box-shadow: 0 4px 10px rgba(30,42,58,.12) !important;
+  background: linear-gradient(160deg,#FFFFFF,#FFF4E0) !important; color: #1E2A3A !important; font-weight: 800;
+}
+[class*="BadgeList-item"]:nth-child(5n+1) [class*="BadgeList-value"] { border-color: #10B981 !important; background: linear-gradient(160deg,#FFF,#E6F8F1) !important; }
+[class*="BadgeList-item"]:nth-child(5n+2) [class*="BadgeList-value"] { border-color: #3B82F6 !important; background: linear-gradient(160deg,#FFF,#E8F0FE) !important; }
+[class*="BadgeList-item"]:nth-child(5n+3) [class*="BadgeList-value"] { border-color: #F59E0B !important; background: linear-gradient(160deg,#FFF,#FEF5E2) !important; }
+[class*="BadgeList-item"]:nth-child(5n+4) [class*="BadgeList-value"] { border-color: #8B5CF6 !important; background: linear-gradient(160deg,#FFF,#F1ECFE) !important; }
+
 /* ===== Kalendarz (V_HARMONOGRAM, kolumna KLASA) ===== */
+.ev-res      { --fc-event-bg-color:#3B82F6; --fc-event-border-color:#3B82F6; }
+.ev-act      { --fc-event-bg-color:#10B981; --fc-event-border-color:#10B981; }
+.ev-done     { --fc-event-bg-color:#9CA3AF; --fc-event-border-color:#9CA3AF; }
+.ev-srv      { --fc-event-bg-color:#F59E0B; --fc-event-border-color:#F59E0B; }
+.ev-srv-open { --fc-event-bg-color:#EF4444; --fc-event-border-color:#EF4444; }
+.ev-res .fc-event-main, .ev-act .fc-event-main, .ev-done .fc-event-main,
+.ev-srv .fc-event-main, .ev-srv-open .fc-event-main { color: #fff !important; }
 .fc-event.ev-res, .ev-res  { background: #3B82F6 !important; border-color: #3B82F6 !important; color: #fff !important; }
 .fc-event.ev-act, .ev-act  { background: #10B981 !important; border-color: #10B981 !important; color: #fff !important; }
 .fc-event.ev-done, .ev-done { background: #9CA3AF !important; border-color: #9CA3AF !important; color: #fff !important; }
@@ -255,14 +272,15 @@ klient, daty, status.
 1. Create Region → Type **Calendar**, Title `Kalendarz`, Template **Collapsible**.
 2. Source → SQL Query:
    ```sql
-   SELECT zdarzenie_id, tytul, data_od, data_do, klasa, opis
+   SELECT zdarzenie_id, tytul, data_od, data_do - 1 AS data_do_kal, klasa, opis
      FROM v_harmonogram
     WHERE (:P9_ODDZIAL IS NULL OR branch_id = :P9_ODDZIAL)
    ```
    Page Items to Submit: `P9_ODDZIAL`
 3. Attributes (Settings):
    - Display Column: `TYTUL`
-   - Start Date Column: `DATA_OD`, End Date Column: `DATA_DO`
+   - Start Date Column: `DATA_OD`, End Date Column: `DATA_DO_KAL`
+     (kalendarz APEX traktuje datę końcową włącznie, stąd `- 1`)
    - Primary Key Column: `ZDARZENIE_ID`
    - CSS Class: `KLASA`
    - Supplemental Information: `OPIS`, **Show Tooltip: On**
@@ -300,6 +318,14 @@ Dokumenty są generowane przez `f_dokument_html` jako elegancka strona HTML ze s
 Na dokumencie są przyciski „Drukuj / zapisz jako PDF” i „Wróć” (nie drukują się).
 
 ### 5.2 Strona 4 – protokoły dla pracownika
+
+Najpierw rozszerz listę `P4_BOOKING_ID` o rezerwacje zakończone w ostatnich 30 dniach
+(inaczej po zwrocie nie da się wybrać rezerwacji do protokołu). W LOV zamień warunek WHERE na:
+```sql
+ WHERE b.booking_status IN ('RESERVED', 'ACTIVE')
+    OR (b.booking_status = 'COMPLETED' AND b.actual_return_date >= TRUNC(SYSDATE) - 30)
+    OR b.booking_id = :P4_BOOKING_ID
+```
 
 W regionie **Rezerwacja** (pod listą wyboru) dodaj dwa przyciski:
 

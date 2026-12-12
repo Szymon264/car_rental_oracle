@@ -420,7 +420,8 @@ BEGIN
 
   dopisz('<style>'
     || '.doc{max-width:820px;margin:0 auto;background:#fff;padding:32px 40px;font-family:Arial,Helvetica,sans-serif;'
-    ||   'color:#1F2933;box-shadow:0 2px 12px rgba(0,0,0,.08);border-radius:8px}'
+    ||   'color:#1F2933;box-shadow:0 2px 12px rgba(0,0,0,.08);border-radius:8px;'
+    ||   '-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     || '.doc-head{display:flex;justify-content:space-between;align-items:flex-start;'
     ||   'border-bottom:4px solid #F2A93B;padding-bottom:14px;margin-bottom:18px}'
     || '.doc-logo{font-size:22px;font-weight:700;color:#1E2A3A}'
@@ -610,6 +611,77 @@ EXCEPTION
     p_loguj_blad('F_DOKUMENT_HTML', SQLCODE, SQLERRM, DBMS_UTILITY.FORMAT_ERROR_BACKTRACE);
     RAISE;
 END f_dokument_html;
+/
+
+
+/* ---------------------------------------------------------------------
+   6a. F_REZERWACJE_HTML w wersji z kolorowymi pigułkami statusów
+       (nadpisuje wersję ze skryptu 12; logika kursora bez zmian).
+   --------------------------------------------------------------------- */
+CREATE OR REPLACE FUNCTION f_rezerwacje_html (
+  p_status  IN VARCHAR2 DEFAULT NULL,
+  p_sortuj  IN VARCHAR2 DEFAULT 'DATA'
+) RETURN CLOB IS
+  l_cur      SYS_REFCURSOR;
+  l_id       NUMBER;
+  l_klient   VARCHAR2(110);
+  l_nr_rej   VARCHAR2(10);
+  l_od       DATE;
+  l_do       DATE;
+  l_status   VARCHAR2(20);
+  l_koszt    NUMBER;
+  l_html     CLOB;
+  l_ile      PLS_INTEGER;
+
+  FUNCTION esc (p IN VARCHAR2) RETURN VARCHAR2 IS
+  BEGIN
+    RETURN REPLACE(REPLACE(REPLACE(p, CHR(38), CHR(38) || 'amp;'),
+                   '<', CHR(38) || 'lt;'), '>', CHR(38) || 'gt;');
+  END esc;
+
+BEGIN
+  l_cur := pkg_wypozyczenia.f_rezerwacje(p_status, NVL(p_sortuj, 'DATA'));
+
+  l_html := '<table class="t-Report-report" style="width:100%"><tr>'
+         || '<th class="t-Report-colHead">Nr</th>'
+         || '<th class="t-Report-colHead">Klient</th>'
+         || '<th class="t-Report-colHead">Nr rej.</th>'
+         || '<th class="t-Report-colHead">Od</th>'
+         || '<th class="t-Report-colHead">Do</th>'
+         || '<th class="t-Report-colHead">Status</th>'
+         || '<th class="t-Report-colHead">Koszt</th></tr>';
+
+  LOOP
+    FETCH l_cur INTO l_id, l_klient, l_nr_rej, l_od, l_do, l_status, l_koszt;
+    EXIT WHEN l_cur%NOTFOUND;
+
+    l_html := l_html
+      || '<tr><td class="t-Report-cell">' || l_id || '</td>'
+      || '<td class="t-Report-cell">' || esc(l_klient) || '</td>'
+      || '<td class="t-Report-cell">' || esc(l_nr_rej) || '</td>'
+      || '<td class="t-Report-cell">' || TO_CHAR(l_od, 'YYYY-MM-DD') || '</td>'
+      || '<td class="t-Report-cell">' || TO_CHAR(l_do, 'YYYY-MM-DD') || '</td>'
+      || '<td class="t-Report-cell">' || f_pigulka(l_status) || '</td>'
+      || '<td class="t-Report-cell" style="text-align:right">'
+      || CASE WHEN l_koszt IS NULL THEN '–'
+              ELSE TO_CHAR(l_koszt, 'FM9999990.00') || ' zł' END
+      || '</td></tr>';
+  END LOOP;
+  l_ile := l_cur%ROWCOUNT;
+  CLOSE l_cur;
+
+  IF l_ile = 0 THEN
+    RETURN '<p>Brak rezerwacji o wybranym statusie.</p>';
+  END IF;
+
+  RETURN l_html || '</table><p>Liczba rezerwacji: ' || l_ile || '</p>';
+EXCEPTION
+  WHEN OTHERS THEN
+    IF l_cur%ISOPEN THEN
+      CLOSE l_cur;
+    END IF;
+    RAISE;
+END f_rezerwacje_html;
 /
 
 
