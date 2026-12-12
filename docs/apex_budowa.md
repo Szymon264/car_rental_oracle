@@ -17,13 +17,13 @@ na apex.oracle.com (APEX 26.2).
 | Strona 6 – Flota i serwis (+ cennik dla kierownika) | gotowa, przetestowana 11.12.2026 |
 | Uzupełnienie strony 6 (cała PKG_FLOTA) | gotowe, przetestowane 11.12.2026 |
 | Strona 7 – Klienci i rezerwacje | gotowa, przetestowana 12.12.2026 |
-| Strona 8 – Raporty (PKG_ANALITYKA) | instrukcja gotowa |
+| Strona 8 – Raporty (PKG_ANALITYKA) | gotowa, przetestowana 12.12.2026 |
 
 **Zasada bezpieczeństwa:** po każdej skończonej stronie zrób eksport aplikacji
 (App Builder → aplikacja → **Export / Import → Export** → plik `f173508.sql`)
 i dodaj go do repozytorium w folderze `apex/`.
 
-Ostatni eksport: `apex/f173508.sql` – 11.12.2026, 21:15 (strony 1–5). Aplikacja istnieje tylko na
+Ostatni eksport: `apex/f173508.sql` – 12.12.2026 (strony 1–8, wszystkie podprogramy pakietów).
 serwerze apex.oracle.com – eksport to jedyna kopia zapasowa.
 
 ## Zasady przy wgrywaniu skryptów (SQL Workshop → SQL Scripts → Upload)
@@ -1021,3 +1021,14 @@ END;
 | Eksport JSON | sformatowany JSON z tablicami top_modele, top_klienci, … |
 | Od = 2026-10-31, Do = 2026-07-01 | w regionach błąd z pakietu o nieprawidłowym okresie (-20002) |
 | Miesiąc 13 lub TOP 0 | błąd -20030 z polskim komunikatem |
+
+
+## Pokrycie pakietów w APEX (stan 12.12.2026)
+
+Wszystkie 50 podprogramów 4 pakietów jest wywoływanych z aplikacji. Dwie funkcje zwracające
+kursor referencyjny są wywoływane pośrednio, bo APEX nie przyjmuje kursora jako źródła raportu:
+
+| Funkcja | Wywołana przez | Strona |
+|---|---|---|
+| `pkg_wypozyczenia.f_historia_klienta` (REF CURSOR silnie typowany) | `pkg_wypozyczenia.f_historia_html` | 3, 5 |
+| `pkg_wypozyczenia.f_rezerwacje` (SYS_REFCURSOR, dynamiczny SQL) | `f_rezerwacje_html` (skrypt 12) | 7 |
