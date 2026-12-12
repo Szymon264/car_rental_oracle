@@ -18,6 +18,8 @@ w Oracle (3NF), cztery pakiety PL/SQL oraz webowy interfejs w Oracle APEX.
 | `sql/09_testy_pkg_analityka.sql` | testy pakietu (tylko odczyt) |
 | `sql/10_apex_obsluga_bledow.sql` | funkcja obsługi błędów APEX (tylko w bazie z APEX) |
 | `sql/11_migracja_widelki_cennika.sql` | migracja istniejącej bazy: widełki cennika 50–1000 zł |
+| `sql/12_apex_pomocnicze.sql` | funkcje dla APEX: DBMS_OUTPUT → HTML, kursor referencyjny → HTML |
+| `sql/13_ulepszenia_ui.sql` | mapa oddziałów, harmonogram floty, dokumenty do druku, pigułki statusów |
 
 Każdy skrypt można uruchamiać ponownie – sam usuwa poprzednią wersję obiektów.
 
@@ -181,6 +183,7 @@ autonomicznej.
 
 - `docs/mapa_wymagan.md` – gdzie jest każda technika PL/SQL (kursory, pętle, kolekcje, obiekty, błędy)
 - `docs/apex_budowa.md` – instrukcja budowy aplikacji APEX i stan prac
+- `docs/ulepszenia_ui.md` – mapa, harmonogram, wydruki PDF i nowy wygląd
 
 - `docs/erd.svg`, `docs/erd.png` – diagram ERD (wszystkie kolumny, PK/FK, 17 relacji)
 - `docs/use_cases_wypozyczalnia.puml` – diagram przypadków użycia (PlantUML,
