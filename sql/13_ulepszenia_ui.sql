@@ -611,3 +611,13 @@ EXCEPTION
     RAISE;
 END f_dokument_html;
 /
+
+
+/* ---------------------------------------------------------------------
+   7. Ponowna kompilacja obiektów unieważnionych przez ALTER TABLE BRANCHES
+      (pakiety korzystające z tabeli BRANCHES). Kompiluje tylko INVALID.
+   --------------------------------------------------------------------- */
+BEGIN
+  DBMS_UTILITY.COMPILE_SCHEMA(schema => USER, compile_all => FALSE);
+END;
+/
