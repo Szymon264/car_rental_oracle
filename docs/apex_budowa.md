@@ -18,6 +18,7 @@ na apex.oracle.com (APEX 26.2).
 | Uzupełnienie strony 6 (cała PKG_FLOTA) | gotowe, przetestowane 11.12.2026 |
 | Strona 7 – Klienci i rezerwacje | gotowa, przetestowana 12.12.2026 |
 | Strona 8 – Raporty (PKG_ANALITYKA) | gotowa, przetestowana 12.12.2026 |
+| Ulepszenia UI (`docs/ulepszenia_ui.md`): wygląd, mapa, strona 9 harmonogram, strona 10 wydruki | gotowe, przetestowane 12.12.2026 |
 
 **Zasada bezpieczeństwa:** po każdej skończonej stronie zrób eksport aplikacji
 (App Builder → aplikacja → **Export / Import → Export** → plik `f173508.sql`)
