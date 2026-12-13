@@ -33,16 +33,16 @@ prompt APPLICATION 173508 - Wypożyczalnia samochodów
 -- Application Export:
 --   Application:     173508
 --   Name:            Wypożyczalnia samochodów
---   Date and Time:   23:21 Sunday December 13, 2026
+--   Date and Time:   23:51 Sunday December 13, 2026
 --   Exported By:     179960@STUD.PRZ.EDU.PL
 --   Flashback:       0
 --   Export Type:     Application Export
 --     Pages:                     12
---       Items:                   80
+--       Items:                   81
 --       Validations:             12
---       Processes:               23
---       Regions:                 68
---       Buttons:                 23
+--       Processes:               25
+--       Regions:                 70
+--       Buttons:                 25
 --       Dynamic Actions:          4
 --     Shared Components:
 --       Logic:
@@ -109,12 +109,12 @@ wwv_imp_workspace.create_flow(
 ,p_substitution_string_01=>'APP_NAME'
 ,p_substitution_value_01=>unistr('Wypo\017Cyczalnia samochod\00F3w')
 ,p_created_on=>wwv_flow_imp.dz('20261124175926Z')
-,p_last_updated_on=>wwv_flow_imp.dz('20261212184445Z')
+,p_last_updated_on=>wwv_flow_imp.dz('20261213234148Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_last_updated_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_file_prefix=>nvl(wwv_flow_application_install.get_static_app_file_prefix,'')
 ,p_files_version=>2461387154801
-,p_version_scn=>'15870572192918'
+,p_version_scn=>'15871038109167'
 ,p_print_server_type=>'INSTANCE'
 ,p_file_storage=>'DB'
 ,p_is_pwa=>'Y'
@@ -7495,7 +7495,7 @@ wwv_flow_imp_page.create_page(
 ,p_protection_level=>'C'
 ,p_page_component_map=>'25'
 ,p_created_on=>wwv_flow_imp.dz('20261124222734Z')
-,p_last_updated_on=>wwv_flow_imp.dz('20261212132153Z')
+,p_last_updated_on=>wwv_flow_imp.dz('20261213234148Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_last_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
@@ -7538,7 +7538,7 @@ wwv_flow_imp_page.create_report_region(
 '       oddzial,',
 '       stawka_dzienna,',
 '       koszt_szacowany,',
-'       ''Rezerwuj'' AS akcja',
+'       ''Wybierz'' AS akcja',
 '  FROM TABLE(pkg_wypozyczenia.f_dostepne_auta(',
 '               TO_DATE(:P3_OD, ''YYYY-MM-DD''),',
 '               TO_DATE(:P3_DO, ''YYYY-MM-DD''),',
@@ -7556,7 +7556,7 @@ wwv_flow_imp_page.create_report_region(
 ,p_sort_null=>'L'
 ,p_plug_query_strip_html=>'N'
 ,p_created_on=>wwv_flow_imp.dz('20261124232124Z')
-,p_updated_on=>wwv_flow_imp.dz('20261212132153Z')
+,p_updated_on=>wwv_flow_imp.dz('20261213233459Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
@@ -7566,13 +7566,13 @@ wwv_flow_imp_page.create_report_columns(
 ,p_column_alias=>'AKCJA'
 ,p_column_display_sequence=>90
 ,p_column_heading=>'Akcja'
-,p_column_link=>'javascript:apex.page.submit({request:''REZERWUJ'', set:{''P3_VEHICLE_ID'':''#VEHICLE_ID#''}, showWait:true});'
+,p_column_link=>'javascript:apex.page.submit({request:''WYBIERZ'', set:{''P3_VEHICLE_ID'':''#VEHICLE_ID#''}, showWait:true});'
 ,p_column_linktext=>'#AKCJA#'
 ,p_heading_alignment=>'LEFT'
 ,p_disable_sort_column=>'N'
 ,p_derived_column=>'N'
 ,p_include_in_export=>'Y'
-,p_updated_on=>wwv_flow_imp.dz('20261124232125Z')
+,p_updated_on=>wwv_flow_imp.dz('20261213233459Z')
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
 wwv_flow_imp_page.create_report_columns(
@@ -7606,14 +7606,14 @@ wwv_flow_imp_page.create_report_columns(
 ,p_query_column_id=>8
 ,p_column_alias=>'KOSZT_SZACOWANY'
 ,p_column_display_sequence=>80
-,p_column_heading=>'Koszt wynajmu'
+,p_column_heading=>unistr('Cena za ca\0142y okres')
 ,p_column_format=>'999G990D00'
 ,p_column_alignment=>'RIGHT'
 ,p_heading_alignment=>'RIGHT'
 ,p_disable_sort_column=>'N'
 ,p_derived_column=>'N'
 ,p_include_in_export=>'Y'
-,p_updated_on=>wwv_flow_imp.dz('20261124232125Z')
+,p_updated_on=>wwv_flow_imp.dz('20261213233459Z')
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
 wwv_flow_imp_page.create_report_columns(
@@ -7701,6 +7701,346 @@ wwv_flow_imp_page.create_page_plug(
 ,p_created_on=>wwv_flow_imp.dz('20261211180502Z')
 ,p_updated_on=>wwv_flow_imp.dz('20261211180502Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_region(
+ p_id=>wwv_flow_imp.id(23478290080189000324)
+,p_name=>unistr('Moje nadchodz\0105ce rezerwacje')
+,p_static_id=>unistr('moje-nadchodz\0105ce-rezerwacje')
+,p_title=>unistr('Moje nadchodz\0105ce rezerwacje')
+,p_template=>4075786578761660127
+,p_display_sequence=>35
+,p_icon_css_classes=>'fa-calendar-check-o'
+,p_region_template_options=>'#DEFAULT#:t-Region--showIcon:t-Region--scrollBody'
+,p_component_template_options=>'#DEFAULT#:t-Report--altRowsDefault:t-Report--rowHighlight'
+,p_source_type=>'NATIVE_SQL_REPORT'
+,p_query_type=>'SQL'
+,p_source=>wwv_flow_string.join(wwv_flow_t_varchar2(
+'SELECT b.booking_id,',
+'       ''#'' || b.booking_id                                       AS "Nr",',
+'       m.make_name || '' '' || vt.model_name || '' ('' || v.license_plate || '')'' AS "Auto",',
+unistr('       br.branch_name                                            AS "Oddzia\0142",'),
+'       TO_CHAR(b.start_date, ''YYYY-MM-DD'')                       AS "Od",',
+'       TO_CHAR(b.planned_end_date, ''YYYY-MM-DD'')                 AS "Do",',
+'       f_pigulka(b.booking_status)                               AS "Status",',
+unistr('       TO_CHAR(k.ko.suma, ''FM999G990D00'') || '' z\0142''               AS "Koszt najmu",'),
+'       CASE WHEN b.booking_status = ''RESERVED'' AND b.start_date > TRUNC(SYSDATE)',
+'            THEN ''Anuluj'' END                                    AS anuluj',
+'  FROM bookings b',
+'  JOIN vehicles v       ON v.vehicle_id = b.vehicle_id',
+'  JOIN vehicle_types vt ON vt.vehicle_type_id = v.vehicle_type_id',
+'  JOIN makes m          ON m.make_id = vt.make_id',
+'  JOIN branches br      ON br.branch_id = v.branch_id',
+'  LEFT JOIN promotions pr ON pr.promotion_id = b.promotion_id',
+' OUTER APPLY (SELECT pkg_wypozyczenia.f_oblicz_koszt(b.vehicle_id, b.start_date,',
+'                       b.planned_end_date, pr.promo_code) AS ko FROM dual) k',
+' WHERE b.customer_id = :G_USER_ID',
+'   AND b.booking_status IN (''RESERVED'', ''ACTIVE'')',
+' ORDER BY b.start_date'))
+,p_display_when_condition=>':G_ROLA = ''CUSTOMER'''
+,p_display_when_cond2=>'PLSQL'
+,p_display_condition_type=>'EXPRESSION'
+,p_ajax_enabled=>'Y'
+,p_lazy_loading=>false
+,p_query_row_template=>2542081983073888486
+,p_query_num_rows=>15
+,p_query_options=>'DERIVED_REPORT_COLUMNS'
+,p_query_no_data_found=>unistr('Nie masz nadchodz\0105cych rezerwacji.')
+,p_query_num_rows_type=>'NEXT_PREVIOUS_LINKS'
+,p_pagination_display_position=>'BOTTOM_RIGHT'
+,p_csv_output=>'N'
+,p_prn_output=>'N'
+,p_sort_null=>'L'
+,p_plug_query_strip_html=>'N'
+,p_created_on=>wwv_flow_imp.dz('20261213233925Z')
+,p_updated_on=>wwv_flow_imp.dz('20261213234053Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478290922581000333)
+,p_query_column_id=>9
+,p_column_alias=>'ANULUJ'
+,p_column_display_sequence=>90
+,p_column_heading=>'Akcja'
+,p_column_link=>unistr('javascript:apex.confirm(''Anulowa\0107 rezerwacj\0119 nr #BOOKING_ID#? Wp\0142acona kaucja zostanie zwr\00F3cona.'', {request:''ANULUJ_REZ'', set:{''P3_REZ_ID'':''#BOOKING_ID#''}});')
+,p_column_linktext=>'#ANULUJ#'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213234053Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478290350527000327)
+,p_query_column_id=>3
+,p_column_alias=>'Auto'
+,p_column_display_sequence=>30
+,p_column_heading=>'Auto'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233926Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478290184375000325)
+,p_query_column_id=>1
+,p_column_alias=>'BOOKING_ID'
+,p_column_display_sequence=>10
+,p_hidden_column=>'Y'
+,p_derived_column=>'N'
+,p_updated_on=>wwv_flow_imp.dz('20261213233926Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478290629569000330)
+,p_query_column_id=>6
+,p_column_alias=>'Do'
+,p_column_display_sequence=>60
+,p_column_heading=>'Do'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233926Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478290886420000332)
+,p_query_column_id=>8
+,p_column_alias=>'Koszt najmu'
+,p_column_display_sequence=>80
+,p_column_heading=>'Koszt najmu'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233926Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478290295436000326)
+,p_query_column_id=>2
+,p_column_alias=>'Nr'
+,p_column_display_sequence=>20
+,p_column_heading=>'Nr'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233926Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478290511338000329)
+,p_query_column_id=>5
+,p_column_alias=>'Od'
+,p_column_display_sequence=>50
+,p_column_heading=>'Od'
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233926Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478290494483000328)
+,p_query_column_id=>4
+,p_column_alias=>unistr('Oddzia\0142')
+,p_column_display_sequence=>40
+,p_column_heading=>unistr('Oddzia\0142')
+,p_heading_alignment=>'LEFT'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233926Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478290749399000331)
+,p_query_column_id=>7
+,p_column_alias=>'Status'
+,p_column_display_sequence=>70
+,p_column_heading=>'Status'
+,p_heading_alignment=>'LEFT'
+,p_display_as=>'WITHOUT_MODIFICATION'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233926Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_region(
+ p_id=>wwv_flow_imp.id(23478288316872000307)
+,p_name=>'Podsumowanie rezerwacji'
+,p_static_id=>'podsumowanie-rezerwacji'
+,p_title=>'Podsumowanie rezerwacji'
+,p_template=>4075786578761660127
+,p_display_sequence=>15
+,p_icon_css_classes=>'fa-calculator'
+,p_region_template_options=>'#DEFAULT#:t-Region--showIcon:t-Region--scrollBody'
+,p_component_template_options=>'#DEFAULT#:t-AVPList--leftAligned'
+,p_source_type=>'NATIVE_SQL_REPORT'
+,p_query_type=>'SQL'
+,p_source=>wwv_flow_string.join(wwv_flow_t_varchar2(
+'SELECT m.make_name || '' '' || vt.model_name || '' ('' || v.license_plate || '')''      AS "Auto",',
+unistr('       b.branch_name || '', '' || b.street || '', '' || b.city                          AS "Odbi\00F3r i zwrot",'),
+unistr('       :P3_OD || '' \2192 '' || :P3_DO                                                     AS "Termin",'),
+unistr('       k.ko.liczba_dni || '' dni \00D7 '' || TO_CHAR(k.ko.stawka_dzienna, ''FM999G990D00'') || '' z\0142'' AS "Cena za dzie\0144",'),
+unistr('       TO_CHAR(k.ko.kwota_bazowa, ''FM999G990D00'') || '' z\0142''                           AS "Cena podstawowa",'),
+'       CASE WHEN k.ko.rabat_proc > 0',
+unistr('            THEN ''\2212'' || k.ko.rabat_proc || ''% (kod '' || UPPER(:P3_KOD) || '') = \2212'''),
+unistr('                 || TO_CHAR(k.ko.kwota_rabatu, ''FM999G990D00'') || '' z\0142'''),
+'            ELSE ''brak'' END                                                          AS "Rabat",',
+'       ''<span class="u-pill u-pill--gold" style="font-size:15px">''',
+unistr('         || TO_CHAR(k.ko.suma, ''FM999G990D00'') || '' z\0142</span>''                       AS "Do zap\0142aty za najem",'),
+'       NVL(TO_CHAR(pkg_wypozyczenia.f_kaucja_klienta(NVL(:P3_KLIENT, :G_USER_ID)), ''FM999G990D00'')',
+unistr('           || '' z\0142 \2013 pobierana przy odbiorze, zwracana po oddaniu auta'','),
+unistr('           ''wynajem zablokowany (niski wska\017Anik zaufania)'')                          AS "Kaucja",'),
+'       CASE pkg_wypozyczenia.f_czy_dostepne(v.vehicle_id,',
+'              TO_DATE(:P3_OD, ''YYYY-MM-DD''), TO_DATE(:P3_DO, ''YYYY-MM-DD''))',
+'         WHEN 1 THEN f_pigulka(''AVAILABLE'')',
+unistr('         ELSE ''<span class="u-pill u-pill--red">zaj\0119te \2013 wybierz inny termin</span>'' END AS "Dost\0119pno\015B\0107"'),
+'  FROM vehicles v',
+'  JOIN vehicle_types vt ON vt.vehicle_type_id = v.vehicle_type_id',
+'  JOIN makes m          ON m.make_id = vt.make_id',
+'  JOIN branches b       ON b.branch_id = v.branch_id',
+' CROSS JOIN (SELECT pkg_wypozyczenia.f_oblicz_koszt(TO_NUMBER(V(''P3_VEHICLE_ID'')),',
+'                      TO_DATE(V(''P3_OD''), ''YYYY-MM-DD''), TO_DATE(V(''P3_DO''), ''YYYY-MM-DD''), V(''P3_KOD'')) AS ko',
+'               FROM dual) k',
+' WHERE v.vehicle_id = :P3_VEHICLE_ID'))
+,p_display_when_condition=>'P3_VEHICLE_ID'
+,p_display_condition_type=>'ITEM_IS_NOT_NULL'
+,p_ajax_enabled=>'Y'
+,p_ajax_items_to_submit=>'P3_VEHICLE_ID,P3_OD,P3_DO,P3_KOD,P3_KLIENT'
+,p_lazy_loading=>false
+,p_query_row_template=>2103943081508282569
+,p_query_num_rows=>15
+,p_query_options=>'DERIVED_REPORT_COLUMNS'
+,p_query_num_rows_type=>'NEXT_PREVIOUS_LINKS'
+,p_pagination_display_position=>'BOTTOM_RIGHT'
+,p_csv_output=>'N'
+,p_prn_output=>'N'
+,p_sort_null=>'L'
+,p_plug_query_strip_html=>'N'
+,p_created_on=>wwv_flow_imp.dz('20261213233718Z')
+,p_updated_on=>wwv_flow_imp.dz('20261213233718Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478289097612000314)
+,p_query_column_id=>1
+,p_column_alias=>'Auto'
+,p_column_display_sequence=>20
+,p_column_heading=>'Auto'
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233718Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478289412918000318)
+,p_query_column_id=>5
+,p_column_alias=>'Cena podstawowa'
+,p_column_display_sequence=>60
+,p_column_heading=>'Cena podstawowa'
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233718Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478289323536000317)
+,p_query_column_id=>4
+,p_column_alias=>unistr('Cena za dzie\0144')
+,p_column_display_sequence=>50
+,p_column_heading=>unistr('Cena za dzie\0144')
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233718Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478289625667000320)
+,p_query_column_id=>7
+,p_column_alias=>unistr('Do zap\0142aty za najem')
+,p_column_display_sequence=>80
+,p_column_heading=>unistr('Do zap\0142aty za najem')
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_display_as=>'WITHOUT_MODIFICATION'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233718Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478288999458000313)
+,p_query_column_id=>9
+,p_column_alias=>unistr('Dost\0119pno\015B\0107')
+,p_column_display_sequence=>100
+,p_column_heading=>unistr('Dost\0119pno\015B\0107')
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_display_as=>'WITHOUT_MODIFICATION'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233718Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478289791002000321)
+,p_query_column_id=>8
+,p_column_alias=>'Kaucja'
+,p_column_display_sequence=>90
+,p_column_heading=>'Kaucja'
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233718Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478289102528000315)
+,p_query_column_id=>2
+,p_column_alias=>unistr('Odbi\00F3r i zwrot')
+,p_column_display_sequence=>30
+,p_column_heading=>unistr('Odbi\00F3r i zwrot')
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233718Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478289571768000319)
+,p_query_column_id=>6
+,p_column_alias=>'Rabat'
+,p_column_display_sequence=>70
+,p_column_heading=>'Rabat'
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233718Z')
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_report_columns(
+ p_id=>wwv_flow_imp.id(23478289262212000316)
+,p_query_column_id=>3
+,p_column_alias=>'Termin'
+,p_column_display_sequence=>40
+,p_column_heading=>'Termin'
+,p_heading_alignment=>'LEFT'
+,p_disable_sort_column=>'N'
+,p_derived_column=>'N'
+,p_include_in_export=>'Y'
+,p_updated_on=>wwv_flow_imp.dz('20261213233718Z')
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
 wwv_flow_imp_page.create_report_region(
@@ -7819,6 +8159,24 @@ wwv_flow_imp_page.create_page_button(
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
 wwv_flow_imp_page.create_page_button(
+ p_id=>wwv_flow_imp.id(23478289897256000322)
+,p_button_sequence=>10
+,p_button_plug_id=>wwv_flow_imp.id(23478288316872000307)
+,p_button_name=>'POTWIERDZ'
+,p_static_id=>'potwierdz'
+,p_show_as_disabled=>false
+,p_button_action=>'SUBMIT'
+,p_button_template_options=>'#DEFAULT#'
+,p_button_template_id=>4075790603270660137
+,p_button_is_hot=>'Y'
+,p_button_image_alt=>unistr('Potwierd\017A rezerwacj\0119')
+,p_button_position=>'NEXT'
+,p_created_on=>wwv_flow_imp.dz('20261213233925Z')
+,p_updated_on=>wwv_flow_imp.dz('20261213233925Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_button(
  p_id=>wwv_flow_imp.id(16995553867862691508)
 ,p_button_sequence=>80
 ,p_button_plug_id=>wwv_flow_imp.id(16994714419401623501)
@@ -7833,6 +8191,24 @@ wwv_flow_imp_page.create_page_button(
 ,p_grid_new_row=>'Y'
 ,p_created_on=>wwv_flow_imp.dz('20261124230727Z')
 ,p_updated_on=>wwv_flow_imp.dz('20261124230727Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_button(
+ p_id=>wwv_flow_imp.id(23478289940666000323)
+,p_button_sequence=>10
+,p_button_plug_id=>wwv_flow_imp.id(23478288316872000307)
+,p_button_name=>'ZMIEN_WYBOR'
+,p_static_id=>'zmien-wybor'
+,p_show_as_disabled=>false
+,p_button_action=>'SUBMIT'
+,p_button_template_options=>'#DEFAULT#'
+,p_button_template_id=>4075790603270660137
+,p_button_image_alt=>unistr('Zmie\0144 wyb\00F3r')
+,p_button_position=>'PREVIOUS'
+,p_button_execute_validations=>'N'
+,p_created_on=>wwv_flow_imp.dz('20261213233925Z')
+,p_updated_on=>wwv_flow_imp.dz('20261213233925Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
@@ -8008,6 +8384,20 @@ wwv_flow_imp_page.create_page_item(
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
 wwv_flow_imp_page.create_page_item(
+ p_id=>wwv_flow_imp.id(23478291041543000334)
+,p_name=>'P3_REZ_ID'
+,p_item_sequence=>10
+,p_item_plug_id=>wwv_flow_imp.id(23478290080189000324)
+,p_source_type=>'ALWAYS_NULL'
+,p_display_as=>'NATIVE_HIDDEN'
+,p_attributes=>wwv_flow_t_plugin_attributes(wwv_flow_t_varchar2(
+  'value_protected', 'N')).to_clob
+,p_created_on=>wwv_flow_imp.dz('20261213234053Z')
+,p_updated_on=>wwv_flow_imp.dz('20261213234053Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_item(
  p_id=>wwv_flow_imp.id(16995553798561691507)
 ,p_name=>'P3_VEHICLE_ID'
 ,p_item_sequence=>70
@@ -8030,10 +8420,52 @@ wwv_flow_imp_page.create_page_validation(
 ,p_validation2=>'PLSQL'
 ,p_validation_type=>'EXPRESSION'
 ,p_error_message=>unistr('Data zwrotu musi by\0107 p\00F3\017Aniejsza ni\017C data odbioru.')
+,p_validation_condition=>'ANULUJ_REZ'
+,p_validation_condition_type=>'REQUEST_NOT_EQUAL_CONDITION'
 ,p_associated_item=>wwv_flow_imp.id(16995553392296691503)
 ,p_error_display_location=>'INLINE_WITH_FIELD_AND_NOTIFICATION'
 ,p_created_on=>wwv_flow_imp.dz('20261124232849Z')
-,p_updated_on=>wwv_flow_imp.dz('20261124232849Z')
+,p_updated_on=>wwv_flow_imp.dz('20261213234148Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_process(
+ p_id=>wwv_flow_imp.id(23478291267061000336)
+,p_process_sequence=>20
+,p_process_point=>'AFTER_SUBMIT'
+,p_process_type=>'NATIVE_PLSQL'
+,p_process_name=>unistr('Anuluj rezerwacj\0119 klienta')
+,p_static_id=>unistr('anuluj-rezerwacj\0119-klienta')
+,p_process_sql_clob=>wwv_flow_string.join(wwv_flow_t_varchar2(
+'DECLARE',
+'  l_klient  NUMBER;',
+'  l_od      DATE;',
+'BEGIN',
+'  SELECT customer_id, start_date INTO l_klient, l_od',
+'    FROM bookings WHERE booking_id = :P3_REZ_ID;',
+'',
+unistr('  -- klient mo\017Ce anulowa\0107 tylko w\0142asn\0105 rezerwacj\0119, najp\00F3\017Aniej dzie\0144 przed odbiorem'),
+'  IF l_klient <> :G_USER_ID THEN',
+unistr('    raise_application_error(-20040, ''Mo\017Cesz anulowa\0107 tylko w\0142asn\0105 rezerwacj\0119.'');'),
+'  END IF;',
+'  IF l_od <= TRUNC(SYSDATE) THEN',
+unistr('    raise_application_error(-20005, ''Rezerwacj\0119 mo\017Cna anulowa\0107 online najp\00F3\017Aniej dzie\0144 przed odbiorem \2013 skontaktuj si\0119 z oddzia\0142em.'');'),
+'  END IF;',
+'',
+'  pkg_wypozyczenia.p_anuluj_rezerwacje(p_booking_id => :P3_REZ_ID);',
+'  :P3_REZ_ID := NULL;',
+unistr('  apex_application.g_print_success_message := ''Rezerwacja zosta\0142a anulowana.'';'),
+'EXCEPTION',
+'  WHEN NO_DATA_FOUND THEN',
+'    raise_application_error(-20006, ''Nie znaleziono rezerwacji.'');',
+'END;'))
+,p_process_clob_language=>'PLSQL'
+,p_error_display_location=>'INLINE_IN_NOTIFICATION'
+,p_process_when=>'ANULUJ_REZ'
+,p_process_when_type=>'REQUEST_EQUALS_CONDITION'
+,p_internal_uid=>23478291267061000336
+,p_created_on=>wwv_flow_imp.dz('20261213234148Z')
+,p_updated_on=>wwv_flow_imp.dz('20261213234148Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
@@ -8070,6 +8502,7 @@ unistr('    -- rezerwacja online: obs\0142uguje j\0105 pracownik oddzia\0142u, w
 '    p_kod_promocji => :P3_KOD,',
 '    o_booking_id   => l_rez);',
 '  :P3_OSTATNIA_REZ := l_rez;',
+'  :P3_VEHICLE_ID := NULL;',
 '',
 '  apex_application.g_print_success_message :=',
 unistr('    ''Utworzono rezerwacj\0119 nr '' || l_rez'),
@@ -8078,11 +8511,28 @@ unistr('    || pkg_wypozyczenia.f_kaucja_klienta(l_klient) || '' z\0142.'';'),
 'END;'))
 ,p_process_clob_language=>'PLSQL'
 ,p_error_display_location=>'INLINE_IN_NOTIFICATION'
-,p_process_when=>'REZERWUJ'
-,p_process_when_type=>'REQUEST_EQUALS_CONDITION'
+,p_process_when_button_id=>wwv_flow_imp.id(23478289897256000322)
 ,p_internal_uid=>16995555404810691524
 ,p_created_on=>wwv_flow_imp.dz('20261124232849Z')
-,p_updated_on=>wwv_flow_imp.dz('20261212131815Z')
+,p_updated_on=>wwv_flow_imp.dz('20261213233926Z')
+,p_created_by=>'179960@STUD.PRZ.EDU.PL'
+,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
+);
+wwv_flow_imp_page.create_page_process(
+ p_id=>wwv_flow_imp.id(23478291151971000335)
+,p_process_sequence=>5
+,p_process_point=>'AFTER_SUBMIT'
+,p_process_type=>'NATIVE_PLSQL'
+,p_process_name=>unistr('Wyczy\015B\0107 wyb\00F3r auta')
+,p_static_id=>unistr('wyczy\015B\0107-wyb\00F3r-auta')
+,p_process_sql_clob=>':P3_VEHICLE_ID := NULL;'
+,p_process_clob_language=>'PLSQL'
+,p_error_display_location=>'INLINE_IN_NOTIFICATION'
+,p_process_when=>'SZUKAJ,ZMIEN_WYBOR'
+,p_process_when_type=>'REQUEST_IN_CONDITION'
+,p_internal_uid=>23478291151971000335
+,p_created_on=>wwv_flow_imp.dz('20261213234148Z')
+,p_updated_on=>wwv_flow_imp.dz('20261213234148Z')
 ,p_created_by=>'179960@STUD.PRZ.EDU.PL'
 ,p_updated_by=>'179960@STUD.PRZ.EDU.PL'
 );
