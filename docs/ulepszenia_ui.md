@@ -455,16 +455,22 @@ SELECT m.make_name || ' ' || vt.model_name || ' (' || v.license_plate || ')'    
   JOIN vehicle_types vt ON vt.vehicle_type_id = v.vehicle_type_id
   JOIN makes m          ON m.make_id = vt.make_id
   JOIN branches b       ON b.branch_id = v.branch_id
- CROSS JOIN (SELECT pkg_wypozyczenia.f_oblicz_koszt(TO_NUMBER(:P3_VEHICLE_ID),
-                      TO_DATE(:P3_OD, 'YYYY-MM-DD'), TO_DATE(:P3_DO, 'YYYY-MM-DD'), :P3_KOD) AS ko
+ CROSS JOIN (SELECT pkg_wypozyczenia.f_oblicz_koszt(TO_NUMBER(V('P3_VEHICLE_ID')),
+                      TO_DATE(V('P3_OD'), 'YYYY-MM-DD'), TO_DATE(V('P3_DO'), 'YYYY-MM-DD'), V('P3_KOD')) AS ko
                FROM dual) k
  WHERE v.vehicle_id = :P3_VEHICLE_ID
 ```
 Kolumny „Do zapłaty za najem” i „Dostępność”: **Escape special characters: No**.
 
+> W wywołaniu `f_oblicz_koszt` wewnątrz `CROSS JOIN` używamy `V('P3_…')` zamiast zmiennych
+> wiązanych `:P3_…`. Z bindami APEX nie zapisywał zapytania (ORA-00932 przy parsowaniu,
+> gdy wynik funkcji obiektowej jest potem czytany przez `k.ko.atrybut`). Reszta zapytania
+> zostaje na bindach.
+
 Przyciski w tym regionie:
-- `POTWIERDZ` – „Potwierdź rezerwację”, Hot, Submit Page
-- `ZMIEN_WYBOR` – „Zmień wybór”, Submit Page
+- `POTWIERDZ` – „Potwierdź rezerwację”, Hot, Submit Page, slot **Next**
+- `ZMIEN_WYBOR` – „Zmień wybór”, Submit Page, slot **Previous**,
+  **Execute Validations: No** (zmiana wyboru nie powinna blokować się na walidacji dat)
 
 ### 3. Procesy i pola
 
@@ -478,6 +484,10 @@ Przyciski w tym regionie:
   ```sql
   :P3_VEHICLE_ID := NULL;
   ```
+
+- Istniejąca walidacja **„Data zwrotu po dacie odbioru”**: dodaj Server-side Condition
+  *Request ≠ Value* `ANULUJ_REZ`. Bez tego anulowanie przy pustych datach w wyszukiwarce
+  kończyło się błędem walidacji.
 
 ### 4. Region „Moje nadchodzące rezerwacje” (tylko klient)
 
