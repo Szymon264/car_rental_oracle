@@ -24,7 +24,7 @@ na apex.oracle.com (APEX 26.2).
 (App Builder → aplikacja → **Export / Import → Export** → plik `f173508.sql`)
 i dodaj go do repozytorium w folderze `apex/`.
 
-Ostatni eksport: `apex/f173508.sql` – 12.12.2026 (strony 1–8, wszystkie podprogramy pakietów).
+Ostatni eksport: `apex/f173508.sql` – 14.12.2026 (strony 1–10, 9999, 0; Etap 2: podsumowanie ceny i anulowanie rezerwacji przez klienta na stronie 3).
 serwerze apex.oracle.com – eksport to jedyna kopia zapasowa.
 
 ## Zasady przy wgrywaniu skryptów (SQL Workshop → SQL Scripts → Upload)
