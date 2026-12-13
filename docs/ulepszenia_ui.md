@@ -405,3 +405,150 @@ Kolumny:
 | 11 | Strona 3 – nowa rezerwacja | przycisk „Drukuj potwierdzenie” → koszt szacowany i kaucja |
 | 12 | Strona 5 jako Michał – Moje rezerwacje | linki do dokumentów tylko jego rezerwacji |
 | 13 | Podgląd wydruku | bez menu i nagłówka APEX, format A4 |
+
+---
+
+## Etap 2. Strona 3 – podsumowanie ceny przed rezerwacją i anulowanie przez klienta
+
+Cel: klient (i pracownik) po kliknięciu auta widzi **pełne podsumowanie kosztu** (dni × stawka,
+rabat z kodu, cena najmu, zwrotna kaucja wg wskaźnika zaufania, dostępność) i dopiero wtedy
+**potwierdza** rezerwację. Klient widzi też swoje nadchodzące rezerwacje i może je **anulować**.
+Bez zmian w pakietach – używamy `f_oblicz_koszt`, `f_czy_dostepne`, `f_kaucja_klienta`,
+`p_utworz_rezerwacje`, `p_anuluj_rezerwacje`.
+
+### 1. Raport „Dostępne auta” – wybór zamiast natychmiastowej rezerwacji
+
+- Kolumna `KOSZT_SZACOWANY`: Heading `Cena za cały okres`.
+- Kolumna `AKCJA`: w zapytaniu zamień `'Rezerwuj' AS akcja` na `'Wybierz' AS akcja`,
+  a Link Target (URL) na:
+  ```
+  javascript:apex.page.submit({request:'WYBIERZ', set:{'P3_VEHICLE_ID':'#VEHICLE_ID#'}, showWait:true});
+  ```
+
+### 2. Region „Podsumowanie rezerwacji” (nowy)
+
+Classic Report, Template Options: **Value Attribute Pairs - Column**, Icon `fa-calculator`,
+Sequence tak, aby był **między** „Wyszukaj auto” a „Dostępne auta” (np. 15).
+Server-side Condition: **Item is NOT NULL** `P3_VEHICLE_ID`.
+Page Items to Submit: `P3_VEHICLE_ID,P3_OD,P3_DO,P3_KOD,P3_KLIENT`.
+
+```sql
+SELECT m.make_name || ' ' || vt.model_name || ' (' || v.license_plate || ')'      AS "Auto",
+       b.branch_name || ', ' || b.street || ', ' || b.city                          AS "Odbiór i zwrot",
+       :P3_OD || ' → ' || :P3_DO                                                     AS "Termin",
+       k.ko.liczba_dni || ' dni × ' || TO_CHAR(k.ko.stawka_dzienna, 'FM999G990D00') || ' zł' AS "Cena za dzień",
+       TO_CHAR(k.ko.kwota_bazowa, 'FM999G990D00') || ' zł'                           AS "Cena podstawowa",
+       CASE WHEN k.ko.rabat_proc > 0
+            THEN '−' || k.ko.rabat_proc || '% (kod ' || UPPER(:P3_KOD) || ') = −'
+                 || TO_CHAR(k.ko.kwota_rabatu, 'FM999G990D00') || ' zł'
+            ELSE 'brak' END                                                          AS "Rabat",
+       '<span class="u-pill u-pill--gold" style="font-size:15px">'
+         || TO_CHAR(k.ko.suma, 'FM999G990D00') || ' zł</span>'                       AS "Do zapłaty za najem",
+       NVL(TO_CHAR(pkg_wypozyczenia.f_kaucja_klienta(NVL(:P3_KLIENT, :G_USER_ID)), 'FM999G990D00')
+           || ' zł – pobierana przy odbiorze, zwracana po oddaniu auta',
+           'wynajem zablokowany (niski wskaźnik zaufania)')                          AS "Kaucja",
+       CASE pkg_wypozyczenia.f_czy_dostepne(v.vehicle_id,
+              TO_DATE(:P3_OD, 'YYYY-MM-DD'), TO_DATE(:P3_DO, 'YYYY-MM-DD'))
+         WHEN 1 THEN f_pigulka('AVAILABLE')
+         ELSE '<span class="u-pill u-pill--red">zajęte – wybierz inny termin</span>' END AS "Dostępność"
+  FROM vehicles v
+  JOIN vehicle_types vt ON vt.vehicle_type_id = v.vehicle_type_id
+  JOIN makes m          ON m.make_id = vt.make_id
+  JOIN branches b       ON b.branch_id = v.branch_id
+ CROSS JOIN (SELECT pkg_wypozyczenia.f_oblicz_koszt(TO_NUMBER(:P3_VEHICLE_ID),
+                      TO_DATE(:P3_OD, 'YYYY-MM-DD'), TO_DATE(:P3_DO, 'YYYY-MM-DD'), :P3_KOD) AS ko
+               FROM dual) k
+ WHERE v.vehicle_id = :P3_VEHICLE_ID
+```
+Kolumny „Do zapłaty za najem” i „Dostępność”: **Escape special characters: No**.
+
+Przyciski w tym regionie:
+- `POTWIERDZ` – „Potwierdź rezerwację”, Hot, Submit Page
+- `ZMIEN_WYBOR` – „Zmień wybór”, Submit Page
+
+### 3. Procesy i pola
+
+- W procesie **Utwórz rezerwację** zmień warunek z *Request = REZERWUJ* na
+  **When Button Pressed: `POTWIERDZ`**, a po linii `:P3_OSTATNIA_REZ := l_rez;` dopisz:
+  ```sql
+  :P3_VEHICLE_ID := NULL;
+  ```
+- Nowy proces **Wyczyść wybór auta** (Processing, Sequence 5), Server-side Condition
+  *Request is contained in Value* `SZUKAJ,ZMIEN_WYBOR`:
+  ```sql
+  :P3_VEHICLE_ID := NULL;
+  ```
+
+### 4. Region „Moje nadchodzące rezerwacje” (tylko klient)
+
+Classic Report, Icon `fa-calendar-check-o`, Sequence np. 35 (pod „Dostępne auta”),
+Server-side Condition: Expression `:G_ROLA = 'CUSTOMER'`.
+No Data Found: `Nie masz nadchodzących rezerwacji.`
+
+```sql
+SELECT b.booking_id,
+       '#' || b.booking_id                                       AS "Nr",
+       m.make_name || ' ' || vt.model_name || ' (' || v.license_plate || ')' AS "Auto",
+       br.branch_name                                            AS "Oddział",
+       TO_CHAR(b.start_date, 'YYYY-MM-DD')                       AS "Od",
+       TO_CHAR(b.planned_end_date, 'YYYY-MM-DD')                 AS "Do",
+       f_pigulka(b.booking_status)                               AS "Status",
+       TO_CHAR(k.ko.suma, 'FM999G990D00') || ' zł'               AS "Koszt najmu",
+       CASE WHEN b.booking_status = 'RESERVED' AND b.start_date > TRUNC(SYSDATE)
+            THEN 'Anuluj' END                                    AS anuluj
+  FROM bookings b
+  JOIN vehicles v       ON v.vehicle_id = b.vehicle_id
+  JOIN vehicle_types vt ON vt.vehicle_type_id = v.vehicle_type_id
+  JOIN makes m          ON m.make_id = vt.make_id
+  JOIN branches br      ON br.branch_id = v.branch_id
+  LEFT JOIN promotions pr ON pr.promotion_id = b.promotion_id
+ OUTER APPLY (SELECT pkg_wypozyczenia.f_oblicz_koszt(b.vehicle_id, b.start_date,
+                       b.planned_end_date, pr.promo_code) AS ko FROM dual) k
+ WHERE b.customer_id = :G_USER_ID
+   AND b.booking_status IN ('RESERVED', 'ACTIVE')
+ ORDER BY b.start_date
+```
+Kolumny: `BOOKING_ID` – Hidden Column; `Status` – Escape special characters: No;
+`ANULUJ` – Type **Link**, Heading `Akcja`, Link Text `#ANULUJ#`, Target URL:
+```
+javascript:apex.confirm('Anulować rezerwację nr #BOOKING_ID#? Wpłacona kaucja zostanie zwrócona.', {request:'ANULUJ_REZ', set:{'P3_REZ_ID':'#BOOKING_ID#'}});
+```
+W tym regionie pole **Hidden** `P3_REZ_ID` (Value Protected: **Off**).
+
+Proces **Anuluj rezerwację klienta** (Processing), *Request = Value* `ANULUJ_REZ`:
+```sql
+DECLARE
+  l_klient  NUMBER;
+  l_od      DATE;
+BEGIN
+  SELECT customer_id, start_date INTO l_klient, l_od
+    FROM bookings WHERE booking_id = :P3_REZ_ID;
+
+  -- klient może anulować tylko własną rezerwację, najpóźniej dzień przed odbiorem
+  IF l_klient <> :G_USER_ID THEN
+    raise_application_error(-20040, 'Możesz anulować tylko własną rezerwację.');
+  END IF;
+  IF l_od <= TRUNC(SYSDATE) THEN
+    raise_application_error(-20005, 'Rezerwację można anulować online najpóźniej dzień przed odbiorem – skontaktuj się z oddziałem.');
+  END IF;
+
+  pkg_wypozyczenia.p_anuluj_rezerwacje(p_booking_id => :P3_REZ_ID);
+  :P3_REZ_ID := NULL;
+  apex_application.g_print_success_message := 'Rezerwacja została anulowana.';
+EXCEPTION
+  WHEN NO_DATA_FOUND THEN
+    raise_application_error(-20006, 'Nie znaleziono rezerwacji.');
+END;
+```
+
+### 5. Test
+
+| Krok (jako michal.kaminski@gmail.com) | Oczekiwany wynik |
+|---|---|
+| Od = jutro, Do = +3 dni → Szukaj → „Wybierz” przy Corolli | region „Podsumowanie”: 3 dni × 159 zł, cena 477 zł, kaucja 750 zł, „dostępne” |
+| Kod `STUDENT` → Szukaj → Wybierz | rabat −15% = −71,55 zł, do zapłaty 405,45 zł |
+| „Zmień wybór” | podsumowanie znika |
+| Wybierz → „Potwierdź rezerwację” | „Utworzono rezerwację nr …”, przycisk „Drukuj potwierdzenie”, rezerwacja w „Moje nadchodzące rezerwacje” |
+| „Anuluj” przy nowej rezerwacji → potwierdź | „Rezerwacja została anulowana.”, znika z listy |
+| Rezerwacje #100/#101 (termin minął) | brak linku „Anuluj” |
+| Jako Anna (pracownik) | wybór klienta, podsumowanie z kaucją wybranego klienta; region „Moje nadchodzące rezerwacje” niewidoczny |
